@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vorlesung: Software-Performance in Echtzeit-Webanwendungen (EKG-Monitor)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css" id="theme" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    :root {
+      --r-main-font-size: 23px;
+      --r-heading-color: #0f172a;
+      --r-main-color: #1e293b;
+      --r-link-color: #059669;
+      --perf-green: #059669;
+      --perf-dark: #064e3b;
+      --perf-amber: #d97706;
+      --perf-red: #dc2626;
+      --perf-blue: #2563eb;
+    }
+    .reveal {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(to right, rgba(203, 213, 225, 0.55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(203, 213, 225, 0.55) 1px, transparent 1px),
+        linear-gradient(to right, rgba(16, 185, 129, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.22) 1px, transparent 1px);
+      background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+    }
+    .reveal .slides section {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 26px 38px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+      border-top: 6px solid var(--perf-green);
+      box-sizing: border-box;
+    }
+    .reveal h1, .reveal h2, .reveal h3 {
+      text-transform: none;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .reveal h1 { font-size: 1.72em; color: #0f172a; margin-bottom: 0.2em; }
+    .reveal h2 { font-size: 1.25em; color: #0f172a; margin-bottom: 0.35em; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }
+    .reveal h3 { font-size: 0.95em; color: var(--perf-green); margin-bottom: 0.4em; }
+    .reveal p, .reveal li { line-height: 1.42; font-size: 0.84em; }
+    .reveal ul { margin-left: 1.1em; }
+    .reveal li { margin-bottom: 0.3em; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 0.62em;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+    .badge-net { background: #e0f2fe; color: #0369a1; }
+    .badge-fps { background: #fef3c7; color: #b45309; }
+    .badge-mem { background: #f3e8ff; color: #6d28d9; }
+    .badge-gpu { background: #dcfce7; color: #15803d; }
+    .badge-sum { background: #fee2e2; color: #b91c1c; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: stretch;
+      margin-top: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-top: 10px;
+    }
+    .card {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 13px 16px;
+    }
+    .card-green {
+      background: #ecfdf5;
+      border: 1.5px solid #6ee7b7;
+    }
+    .card-amber {
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+    }
+    .card-red {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+    }
+    .card-blue {
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+    }
+    .card h4 {
+      margin: 0 0 6px 0;
+      font-size: 0.9em;
+      color: #0f172a;
+    }
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 14px 0;
+      text-align: center;
+    }
+    .flow-step {
+      flex: 1;
+      background: #ffffff;
+      border: 2px solid #94a3b8;
+      border-radius: 8px;
+      padding: 10px 8px;
+      font-size: 0.74em;
+    }
+    .flow-step strong {
+      display: block;
+      color: #0f172a;
+      font-size: 1.02em;
+      margin-bottom: 3px;
+    }
+    .flow-arrow {
+      font-size: 1.2em;
+      color: #475569;
+      font-weight: bold;
+    }
+    .timeline-box {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      padding: 12px 16px;
+      margin: 12px 0;
+      font-family: monospace;
+      font-size: 0.72em;
+      line-height: 1.6;
+    }
+    .reveal pre {
+      width: 100%;
+      margin: 8px 0;
+      font-size: 0.56em;
+      line-height: 1.35;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-radius: 8px;
+    }
+    .reveal code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    .reveal table {
+      width: 100%;
+      font-size: 0.71em;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+    .reveal table th {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 8px 10px;
+      border-bottom: 2px solid #94a3b8;
+    }
+    .reveal table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .callout {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-left: 4px solid var(--perf-green);
+      background: #ecfdf5;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.78em;
+    }
+    .callout-warn {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-left: 4px solid var(--perf-amber);
+      background: #fffbeb;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.78em;
+    }
+    .metric-big {
+      font-size: 1.5em;
+      font-weight: 800;
+      color: var(--perf-green);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .footer-hint {
+      margin-top: 14px;
+      font-size: 0.62em;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- FOLIE 1: TITEL -->
+      <section>
+        <span class="badge badge-gpu">Spezial-Vorlesung &bull; Systems &amp; Rendering Engineering</span>
+        <h1>Software-Performance in Echtzeit-Webanwendungen</h1>
+        <h2>Netzwerk-Batching, Frame-Pacing (20 Hz vs. 60 FPS), Zero-Allocation Memory &amp; GPU-Pipelines (2D Canvas vs. WebGL / WebGPU)</h2>
+
+        <div class="grid-3" style="margin-top: 18px;">
+          <div class="card card-blue">
+            <h4>1. Netzwerk &amp; Paket-Ökonomie</h4>
+            <p>Warum kommen <code>adc_delta</code>-Pakete mit <strong>20 Hz</strong> statt 200 Hz? Wie groß ist die Payload und wie viel Bandbreite kostet unser Live-EKG?</p>
+          </div>
+          <div class="card card-amber">
+            <h4>2. Das 60-FPS-Paradoxon</h4>
+            <p>Macht ein Redraw mit <strong>60 FPS</strong> überhaupt Sinn, wenn neue Daten nur alle <strong>50 ms</strong> eintreffen? <em>Event-Driven Rendering</em> vs. <em>Time-Interpolation</em>.</p>
+          </div>
+          <div class="card card-green">
+            <h4>3. Canvas 2D vs. WebGL / WebGPU</h4>
+            <p>Warum ist <code>drawingContext</code> um Faktoren schneller als p5-<code>vertex()</code>? Und ab wann schlagen GPU-Shader (WebGL/WebGPU) den 2D-Canvas?</p>
+          </div>
+        </div>
+
+        <div class="footer-hint">
+          <span>Navigation: Pfeiltasten &larr; &rarr; &bull; Vollbild: [F] &bull; Übersicht: [ESC]</span>
+          <span>Fallstudie: p5js-EKG auf Arduino Uno Q</span>
+        </div>
+      </section>
+
+      <!-- FOLIE 2: DIE ENDE-ZU-ENDE ZEITKETTE -->
+      <section>
+        <span class="badge badge-net">Teil 1 &bull; Latenzen &amp; Taktraten im Gesamtsystem</span>
+        <h2>Drei verschiedene Uhren in einem einzigen System</h2>
+        <p>Um die Performance eines Echtzeit-Monitors zu bewerten, muss man verstehen, dass Hardware-Abtastung, Netzwerk-Transport und Bildschirm-Wiedergabe mit <strong>drei völlig unterschiedlichen Frequenzen</strong> laufen:</p>
+
+        <div class="flow-diagram">
+          <div class="flow-step" style="border-color:#0284c7; background:#f0f9ff;">
+            <strong>Uhr 1: Hardware-ADC (MCU)</strong>
+            <span class="metric-big" style="color:#0284c7;">200 Hz</span>
+            Periode $T_s = 5\,\text{ms}$<br>
+            1 Sample alle 5 Millisekunden
+          </div>
+          <div class="flow-arrow">&rarr;<br><span style="font-size:0.55em;">Batching<br>(je 10 Samples)</span></div>
+          <div class="flow-step" style="border-color:#d97706; background:#fffbeb;">
+            <strong>Uhr 2: Python-Relay &amp; Socket.IO</strong>
+            <span class="metric-big" style="color:#d97706;">20 Hz</span>
+            Intervall $T_{\text{poll}} = 50\,\text{ms}$<br>
+            1 <code>adc_delta</code>-Paket alle 50 ms
+          </div>
+          <div class="flow-arrow">&rarr;<br><span style="font-size:0.55em;">Browser<br>VSync</span></div>
+          <div class="flow-step" style="border-color:#059669; background:#ecfdf5;">
+            <strong>Uhr 3: Display &amp; p5.js <code>draw()</code></strong>
+            <span class="metric-big" style="color:#059669;">60 Hz (FPS)</span>
+            Frame-Budget $T_{\text{frame}} = 16{,}67\,\text{ms}$<br>
+            3 Zeichen-Frames pro Datenpaket!
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Schlüsselerkenntnis:</strong> Zwischen einem 200-Hz-Sensor und einem 60-Hz-Bildschirm sitzt fast immer ein <strong>Puffer- und Batching-Layer</strong> (hier mit 20 Hz). Ohne dieses Batching würde der Protokoll-Overhead das System ausbremsen.
+        </div>
+      </section>
+
+      <!-- FOLIE 3: PAKETFREQUENZ & PAYLOAD-ANALYSE -->
+      <section>
+        <span class="badge badge-net">Teil 1 &bull; Netzwerk-Ökonomie (adc_delta)</span>
+        <h2>Wie oft kommen <code>adc_delta</code>-Pakete und wie groß sind sie?</h2>
+        <p>Auf der Linux-MPU des Arduino Uno Q fragt <code>main.py</code> den Mikrocontroller im Intervall <code>POLL_INTERVAL_S = 0.05</code> ($50\,\text{ms}$) über die Router Bridge ab.</p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>1. Anatomie eines <code>adc_delta</code>-Pakets (bei 1 Kanal)</h4>
+            <ul>
+              <li><strong>Paketfrequenz:</strong> $\frac{1}{0{,}05\,\text{s}} = \mathbf{20\,\text{Pakete / Sekunde}}$</li>
+              <li><strong>Samples pro Paket:</strong> $\frac{200\,\text{Samples/s}}{20\,\text{Pakete/s}} = \mathbf{10\,\text{Samples}}$</li>
+              <li><strong>JSON-Wire-Format (Socket.IO Event):</strong></li>
+            </ul>
+            <pre><code class="language-json">42["adc_delta",{
+  "t0": 184520,
+  "y":  [8192, 8204, 8215, 8198, 8450, 9120, 8010, 7950, 8180, 8190],
+  "dt": [0, 5, 5, 5, 5, 5, 5, 5, 5, 5]
+}]</code></pre>
+            <p style="font-size:0.76em; margin-top:4px;">Größe auf dem Kabel: <strong>ca. 115–130 Bytes</strong> pro Paket (inkl. 2–4 Bytes WebSocket-Frame-Header).</p>
+          </div>
+
+          <div class="card card-blue">
+            <h4>2. Warum nicht jedes Sample einzeln senden (200 Hz)?</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>Metrik</th>
+                  <th>Einzel-Versand (200 Hz)</th>
+                  <th>Batching (20 Hz)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Pakete / Sekunde</td>
+                  <td>200 Pakete/s</td>
+                  <td><strong>20 Pakete/s</strong></td>
+                </tr>
+                <tr>
+                  <td>JSON + WS + TCP/IP Header</td>
+                  <td>$200 \times \approx 90\,\text{B} = 18\,\text{KB/s}$</td>
+                  <td>$20 \times \approx 90\,\text{B} = 1{,}8\,\text{KB/s}$</td>
+                </tr>
+                <tr>
+                  <td>Gesamt-Datenrate (1 Kanal)</td>
+                  <td>$\approx 20\,\text{KB/s}$</td>
+                  <td><strong>$\approx 2{,}4\,\text{KB/s}$ ($19\,\text{kbit/s}$)</strong></td>
+                </tr>
+                <tr>
+                  <td>Browser Event-Loop Aufwachvorgänge</td>
+                  <td>Alle $5\,\text{ms}$ (hohe CPU-Last)</td>
+                  <td>Alle $50\,\text{ms}$ (entspannt)</td>
+                </tr>
+              </tbody>
+            </table>
+            <p style="font-size:0.76em; margin-top:8px;"><strong>Ergebnis:</strong> Durch 50-ms-Batching und Delta-Zeiten (<code>dt: 5</code> statt 6-stelliger Zeitstempel) sinkt die Netzwerklast um <strong>fast 90 %</strong>!</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 4: DAS 60-FPS-PARADOXON -->
+      <section>
+        <span class="badge badge-fps">Teil 2 &bull; Frame-Pacing &amp; Redraw-Strategie</span>
+        <h2>Macht ein Redraw mit 60 FPS bei 20-Hz-Daten überhaupt Sinn?</h2>
+        <p>Schauen wir uns auf der Zeitachse an, was im Browser aktuell innerhalb von $50\,\text{ms}$ passiert:</p>
+
+        <div class="timeline-box">
+          <strong>Zeitachse (ms):</strong> &nbsp;0 ms &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;16.7 ms &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;33.3 ms &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;50.0 ms<br>
+          <strong>Netzwerk (20 Hz):</strong> [📦 adc_delta #1] ------------------------------------&gt; [📦 adc_delta #2]<br>
+          <strong>p5.js draw (60Hz):</strong> [🎨 Frame 1: NEU] &nbsp;[🎨 Frame 2: IDENTISCH] [🎨 Frame 3: IDENTISCH] [🎨 Frame 4: NEU]
+        </div>
+
+        <div class="grid-2">
+          <div class="card card-red">
+            <h4>Die schonungslose Diagnose des Status Quo</h4>
+            <ul>
+              <li>Der Ringpuffer ändert sich nur <strong>20-mal pro Sekunde</strong> (immer um 10 Punkte auf einmal).</li>
+              <li><code>draw()</code> läuft aber mit <strong>60 FPS</strong> (alle $16{,}67\,\text{ms}$).</li>
+              <li><strong>Folge:</strong> In <strong>40 von 60 Frames pro Sekunde (66,7 % der Zeit!)</strong> berechnet <code>plotGraph()</code> die Min/Max-Skalierung über 800 Punkte und zeichnet die gesamte Kurve neu – obwohl sich im Puffer <strong>kein einziges Bit</strong> geändert hat!</li>
+            </ul>
+          </div>
+          <div class="card card-amber">
+            <h4>Optischer Effekt („Micro-Stutter“ / 20-Hz-Stepping)</h4>
+            <ul>
+              <li>Auf unserem $1250\,\text{px}$ breiten Canvas entsprechen 800 Punkte ca. $1{,}56\,\text{px}$ pro Sample.</li>
+              <li>Alle $50\,\text{ms}$ springt die EKG-Kurve also ruckartig um $10 \times 1{,}56\,\text{px} = \mathbf{15{,}6\,\text{Pixel}}$ nach links und steht dann für 3 Monitor-Frames still.</li>
+              <li>Wie lösen wir das? Es gibt <strong>zwei grundverschiedene Wege</strong> – je nachdem, ob wir <strong>Energie sparen</strong> oder <strong>60-FPS-Butterweichheit</strong> wollen!</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 5: LÖSUNG A vs LÖSUNG B FÜR DAS REDRAW-PROBLEM -->
+      <section>
+        <span class="badge badge-fps">Teil 2 &bull; Zwei Architektur-Lösungen für das Redraw-Problem</span>
+        <h2>Weg A (66 % CPU sparen) vs. Weg B (Echtes 60-FPS-Gleiten)</h2>
+
+        <div class="grid-2">
+          <div class="card card-green">
+            <h4>Weg A: Dirty-Flag + <code>frameRate(20)</code> (Unsere Lösung!)</h4>
+            <p><strong>Ziel:</strong> 50 % weniger CPU-Last auf dem Uno Q <strong>ohne WebSocket-Rückstau (Lag)!</strong> Netzwerk-Empfang und Zeichnen bleiben strikt entkoppelt:</p>
+            <pre><code class="language-javascript">// 1. In setup(): Schleife auf 20 FPS drosseln (passend zu adc_delta)
+frameRate(20);
+
+// 2. Im WebSocket-Callback (attachFilter): Kein blockierendes redraw()!
+//    Samples sofort in den Puffer schreiben -> setzt nur das Dirty-Flag:
+needsRedraw = true;
+
+// 3. In draw(): Nur zeichnen, wenn seit dem letzten Frame Daten kamen:
+function draw() {
+  if (!needsRedraw) return;
+  needsRedraw = false;
+  // ... EKG zeichnen ...
+}</code></pre>
+            <p style="font-size:0.76em;"><strong>Praxis-Lektion:</strong> Ein direktes <code>redraw()</code> im Socket-Handler blockiert den Event-Loop und erzeugt Sekunden-Lag (TCP-Backlog). Das Dirty-Flag hält den Socket frei!</p>
+          </div>
+
+          <div class="card card-blue">
+            <h4>Weg B: Kontinuierliche Zeitachsen-Interpolation (echte 60 FPS)</h4>
+            <p><strong>Ziel:</strong> Butterweiches Durchlaufen der Kurve wie auf einem klinischen Intensivmonitor (jeder der 60 Frames schiebt die Kurve um $\approx 5{,}2\,\text{px}$ weiter):</p>
+            <pre><code class="language-javascript">// Statt tMax fest an das letzte Paket im Puffer zu kleben,
+// läuft das Sichtfenster kontinuierlich mit der Echtzeit-Uhr (millis()):
+const RENDER_DELAY_MS = 60; // Kleiner Jitter-Vorlauf (> 50ms Paketintervall)
+const WINDOW_MS = 4000;     // 4 Sekunden Sichtfenster
+
+function draw() {
+  // Kontinuierlich gleitendes Zeitfenster (ändert sich in JEDEM 60-Hz-Frame!)
+  const tRight = (millis() - sessionStartMs) - RENDER_DELAY_MS;
+  const tLeft  = tRight - WINDOW_MS;
+  plotGraphSliding(adc[0].buffer, tLeft, tRight);
+}</code></pre>
+            <p style="font-size:0.76em;"><strong>Effekt:</strong> Durch den $60\,\text{ms}$ Jitter-Puffer werden die 10 Samples eines Pakets über 3 Bildschirm-Frames hinweg einzeln sichtbar aufgedeckt!</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 6: CPU & MEMORY BOTTLENECKS IN JAVASCRIPT -->
+      <section>
+        <span class="badge badge-mem">Teil 3 &bull; JavaScript-Engine &amp; Speichermanagement</span>
+        <h2>Warum unser aktueller Code bereits stark optimiert ist</h2>
+        <p>Bevor man nach WebGL oder WebGPU ruft, muss man die <strong>drei größten Performance-Killer in Browser-/p5.js-Anwendungen</strong> beseitigen – genau das wurde in diesem Projekt bereits getan:</p>
+
+        <div class="grid-3">
+          <div class="card">
+            <h4>Optimierung 1: Zero-Allocation <code>RingBuffer.forEach()</code></h4>
+            <p>Würde <code>plotGraph()</code> in jedem Frame <code>buffer.toArray()</code> aufrufen, entstünden pro Sekunde $60 \times 800$ Array-Referenzen. Der <strong>Garbage Collector (V8 Orinoco / SpiderMonkey)</strong> müsste ständig für 2–8 ms die Ausführung anhalten (<em>GC Stop-the-World Pause</em>). <code>forEach()</code> alloziert <strong>0 Bytes</strong>.</p>
+          </div>
+          <div class="card">
+            <h4>Optimierung 2: Offscreen-Blitting (<code>gridGfx</code>)</h4>
+            <p>Das EKG-Millimeterpapier besteht aus $126$ vertikalen und $56$ horizontalen Linien ($182$ Linien). Statt $182 \times 60 = 10.920$ Linien-Drawcalls pro Sekunde auszuführen, wird das Raster einmalig in eine Textur (<code>createGraphics</code>) gerendert und per GPU-Textur-Copy (<code>image()</code>) in $&lt; 0{,}05\,\text{ms}$ kopiert.</p>
+          </div>
+          <div class="card card-green">
+            <h4>Optimierung 3: <code>drawingContext</code> statt p5-<code>vertex()</code></h4>
+            <p><code>plotting.js</code> umgeht die langsame p5.js-Abstraktion (<code>beginShape()</code>, <code>vertex()</code>, <code>map()</code>) und spricht direkt mit der nativen <strong>HTML5 Canvas 2D API</strong> des Browsers.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Messbarer Unterschied bei 800 Punkten:</strong><br>
+          Naives p5.js (<code>toArray()</code> + <code>map()</code> + <code>vertex()</code> + Live-Grid): <strong>ca. 3,5 – 6,0 ms pro Frame</strong>.<br>
+          Aktuelle Implementierung (<code>forEach()</code> + <code>drawingContext</code> + <code>gridGfx</code>): <strong>ca. 0,15 – 0,30 ms pro Frame (über 15&times; schneller!)</strong>.
+        </div>
+      </section>
+
+      <!-- FOLIE 7: WARUM IST DRAWINGCONTEXT SO SCHNELL? -->
+      <section>
+        <span class="badge badge-mem">Teil 3 &bull; Deep-Dive: p5.js vs. Native HTML5 Canvas 2D</span>
+        <h2>Was passiert unter der Haube bei <code>ctx.lineTo(x, y)</code>?</h2>
+        <p>Viele glauben, der normale HTML5 2D-Canvas würde auf der CPU gezeichnet. <strong>Das stimmt auf modernen Browsern nicht mehr!</strong></p>
+
+        <div class="grid-2">
+          <div>
+            <h4>Der langsame Weg: <code>p5.vertex(map(...))</code></h4>
+            <pre><code class="language-javascript">// ANTI-PATTERN: Was man oft in p5.js-Tutorials sieht
+beginShape();
+const arr = adc[0].buffer.toArray(); // 1. Heap-Allokation!
+for (const p of arr) {
+  // 2. 1600 Funktionsaufrufe mit Bounds-Checks &amp; NaN-Prüfung
+  const x = map(p.t, tMin, tMax, 0, width);
+  const y = map(p.v, vMin, vMax, height, 0);
+  // 3. p5 legt für JEDEN Punkt ein internes Array [x,y,z,...] an!
+  vertex(x, y);
+}
+endShape(); // 4. Erst hier kopiert p5 alles in den 2D-Context</code></pre>
+          </div>
+
+          <div>
+            <h4>Der schnelle Weg in unserer <code>plotting.js</code></h4>
+            <pre><code class="language-javascript">// BEST PRACTICE in plotting.js:
+const xScale = width / (tMax - tMin || 1);
+const yScale = (yBottom - yTop) / (vMax - vMin);
+
+const ctx = drawingContext; // Nativer CanvasRenderingContext2D
+ctx.beginPath();
+let started = false;
+buffer.forEach((p) =&gt; {
+  const x = (p.t - tMin) * xScale; // Reine FPU-Multiplikation
+  const y = yBottom - (p.v - vMin) * yScale;
+  if (started) ctx.lineTo(x, y);   // Direkter C++ Call (Skia/WebRender)
+  else { ctx.moveTo(x, y); started = true; }
+});
+ctx.stroke(); // Hardware-beschleunigte GPU-Rasterisierung!</code></pre>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Wie rendert der Browser <code>ctx.stroke()</code>?</strong> Browser wie Chrome (via <strong>Skia Graphite/Ganesh</strong>), Firefox (via <strong>WebRender</strong>) und Safari (via <strong>CoreAnimation/Metal</strong>) übersetzen den 2D-Pfad intern automatisch in GPU-Befehle. Für $N = 800$ Punkte dauert das nur rund <strong>150 Mikrosekunden ($0{,}15\,\text{ms}$)</strong> – das sind weniger als <strong>1 %</strong> unseres 16,6-ms-Frame-Budgets!
+        </div>
+      </section>
+
+      <!-- FOLIE 8: WANN BRICHT DER 2D CANVAS EIN? -->
+      <section>
+        <span class="badge badge-gpu">Teil 4 &bull; Skalierungsgrenzen: Canvas 2D vs. WebGL vs. WebGPU</span>
+        <h2>Ab wann reicht der HTML5 2D-Canvas nicht mehr aus?</h2>
+        <p>Wenn der 2D-Canvas bei 800 Punkten nur $0{,}15\,\text{ms}$ braucht – warum existieren dann überhaupt <strong>WebGL</strong> und <strong>WebGPU</strong> für wissenschaftliches Plotting?</p>
+
+        <div class="grid-2">
+          <div class="card card-amber">
+            <h4>Die 3 Flaschenhälse von Canvas 2D bei großen Datenmengen</h4>
+            <ol style="font-size:0.82em; line-height:1.45;">
+              <li><strong>Zustandslosigkeit der Geometrie:</strong> Canvas 2D hat kein Gedächtnis für Linien-Punkte. Selbst wenn nur 10 neue Punkte dazukommen, müssen wir in jedem Frame <strong>alle $N$ Punkte erneut</strong> in einer JS-Schleife durchlaufen und per <code>ctx.lineTo()</code> an C++ übergeben.</li>
+              <li><strong>CPU-seitige Koordinaten-Transformation:</strong> Die Rechnung <code>(p.v - vMin) * yScale</code> läuft sequenziell auf <strong>einem einzigen CPU-Thread</strong> statt parallel auf tausenden GPU-Shader-Kernen.</li>
+              <li><strong>CPU-Tessellation des Linienstrichs:</strong> Eine Linie mit <code>strokeWeight(2)</code> muss vor dem Zeichnen in Dreiecke zerlegt werden – bei Canvas 2D passiert das in jedem Frame komplett neu.</li>
+            </ol>
+          </div>
+
+          <div class="card card-blue">
+            <h4>Rechenbeispiel: Wann kippt das System?</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>Szenario</th>
+                  <th>Punkte pro Frame</th>
+                  <th>Canvas 2D Zeit</th>
+                  <th>WebGL / WebGPU</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Unser 1-Kanal-EKG</strong><br>(4 s @ 200 Hz)</td>
+                  <td><strong>800</strong></td>
+                  <td>$\approx 0{,}15\,\text{ms}$ &#9989;</td>
+                  <td>$\approx 0{,}05\,\text{ms}$ &#9989;</td>
+                </tr>
+                <tr>
+                  <td><strong>12-Kanal-Klinik-EKG</strong><br>(10 s @ 1.000 Hz)</td>
+                  <td><strong>120.000</strong></td>
+                  <td>$\approx 18\text{–}25\,\text{ms}$ &#9888;&#65039;<br><em>(Frame-Drops!)</em></td>
+                  <td>$\approx 0{,}3\,\text{ms}$ &#9989;</td>
+                </tr>
+                <tr>
+                  <td><strong>EMG / Audio-Oszilloskop</strong><br>(8 Kanäle @ 48 kHz, 5 s)</td>
+                  <td><strong>1.920.000</strong></td>
+                  <td>$&gt; 250\,\text{ms}$ &#10060;<br><em>(Unbenutzbar, 4 FPS)</em></td>
+                  <td>$\approx 1{,}5\,\text{ms}$ &#9989;</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 9: WIE FUNKTIONIERT WEBGL / WEBGPU PLOTTING? -->
+      <section>
+        <span class="badge badge-gpu">Teil 4 &bull; Architektur einer WebGL / WebGPU Plotting-Pipeline</span>
+        <h2>Wie würden WebGL oder WebGPU das EKG-Plotting beschleunigen?</h2>
+        <p>In WebGL / WebGPU dreht man das Prinzip um: <strong>Die Daten bleiben dauerhaft im Grafikspeicher (VRAM), und die Skalierung passiert parallel im Vertex-Shader!</strong></p>
+
+        <div class="flow-diagram">
+          <div class="flow-step" style="border-color:#2563eb; background:#eff6ff;">
+            <strong>1. Teil-Update ins VRAM</strong>
+            Kommen 10 neue Samples an, kopiert <code>gl.bufferSubData()</code> bzw. <code>queue.writeBuffer()</code> <strong>nur diese 40 Bytes</strong> in den GPU-Ringpuffer. Die anderen 790 Punkte liegen schon im VRAM!
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step" style="border-color:#7c3aed; background:#f5f3ff;">
+            <strong>2. Uniforms übergeben</strong>
+            Die CPU schickt pro Frame nur 4 Zahlen an die GPU:<br>
+            <code>u_tMin, u_tMax, u_vMin, u_vMax</code><br>
+            (16 Bytes statt 800 Funktionsaufrufe!)
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step" style="border-color:#059669; background:#ecfdf5;">
+            <strong>3. Paralleler Vertex-Shader</strong>
+            Tausende GPU-Kerne berechnen <code>xScale</code> und <code>yScale</code> für alle Punkte <strong>gleichzeitig in Hardware</strong> in wenigen Mikrosekunden.
+          </div>
+        </div>
+
+        <pre><code class="language-glsl">// Beispiel: So sähe die komplette Skalierung aus plotting.js als WebGL Vertex-Shader (GLSL) aus:
+#version 300 es
+in vec2 a_sample; // a_sample.x = Zeitstempel t, a_sample.y = EKG-Wert v (direkt aus dem GPU-VRAM!)
+uniform vec4 u_bounds; // (tMin, tMax, vMin, vMax) -- einmal pro Frame von der CPU gesetzt
+
+void main() {
+  // Normierung auf Clip-Space [-1.0 .. +1.0] parallel für alle Punkte auf der GPU:
+  float x = ((a_sample.x - u_bounds.x) / (u_bounds.y - u_bounds.x)) * 2.0 - 1.0;
+  float y = ((a_sample.y - u_bounds.z) / (u_bounds.w - u_bounds.z)) * 2.0 - 1.0;
+  gl_Position = vec4(x, y, 0.0, 1.0);
+}</code></pre>
+      </section>
+
+      <!-- FOLIE 10: DIE TÜCKE BEI WEBGL / WEBGPU LINIEN -->
+      <section>
+        <span class="badge badge-gpu">Teil 4 &bull; Warum WebGL/WebGPU bei Linien-Plots tückisch ist</span>
+        <h2>Das „1-Pixel-Linien-Problem“ von WebGL und WebGPU</h2>
+        <p>Warum nutzt dann nicht jedes kleine Oszilloskop-Projekt einfach WebGL oder WebGPU? Weil GPUs aus Hardware-Sicht <strong>nur Dreiecke</strong> lieben, aber keine dicken, schön verbundenen Linien!</p>
+
+        <div class="grid-2">
+          <div class="card card-red">
+            <h4>Das Problem mit nativem <code>gl.LINE_STRIP</code></h4>
+            <ul>
+              <li>Sowohl in WebGL (<code>gl.LINE_STRIP</code>) als auch in WebGPU (<code>primitive: { topology: "line-strip" }</code>) ist die maximale Linienbreite auf fast allen modernen Grafiktreibern (macOS Metal, DirectX 12, Vulkan) <strong>hart auf exakt 1,0 Pixel begrenzt</strong>!</li>
+              <li><code>gl.lineWidth(2.5)</code> wird vom Grafiktreiber schlicht ignoriert.</li>
+              <li>An steilen Spitzen – wie unserer <strong>R-Zacke im EKG</strong> – treffen zwei 1-Pixel-Segmente ohne Winkelverbindung (<em>Miter/Round Join</em>) aufeinander und reißen optisch auseinander.</li>
+            </ul>
+          </div>
+
+          <div class="card card-blue">
+            <h4>Die Lösung: „GPU-Instanced Line Tessellation“</h4>
+            <ul>
+              <li>Um in WebGL/WebGPU eine dicke, kantengeglättete Kurve wie im 2D-Canvas zu zeichnen, muss jedes Liniensegment zwischen Punkt $P_i$ und $P_{i+1}$ im Shader in ein <strong>gedrehtes Rechteck aus 2 Dreiecken (Quad)</strong> entlang des Normalenvektors $\vec{n}$ umgerechnet werden.</li>
+              <li>In <strong>WebGPU</strong> kann zusätzlich die komplette Filterkette (Biquad + Deque) in einen <strong>Compute-Shader (WGSL)</strong> ausgelagert werden.</li>
+              <li><strong>Aber:</strong> Aus 15 verständlichen Zeilen in <code>plotting.js</code> werden so schnell 250 Zeilen komplexer Shader- und Buffer-Verwaltungscode!</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout-warn">
+          <strong>Engineering-Faustregel für die Praxis:</strong> Man wählt immer die einfachste Technologie, die das Frame-Budget ($16{,}6\,\text{ms}$) sicher einhält. Bei 800 Punkten liegt Canvas 2D bei $0{,}15\,\text{ms}$ – ein Wechsel auf WebGL/WebGPU brächte optisch keinen Gewinn, würde aber die Code-Komplexität verzehnfachen.
+        </div>
+      </section>
+
+      <!-- FOLIE 11: ENTSCHEIDUNGSMATRIX & ZUSAMMENFASSUNG -->
+      <section>
+        <span class="badge badge-sum">Zusammenfassung &bull; Architektur-Entscheidungsmatrix</span>
+        <h2>Vergleich der Rendering-Technologien &amp; Fazit</h2>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Kriterium</th>
+              <th>p5.js Standard<br>(<code>beginShape</code> / <code>vertex</code>)</th>
+              <th>Unsere Lösung (<code>plotting.js</code>)<br>(Native Canvas 2D API)</th>
+              <th>WebGL 2<br>(Vertex-Shader + VBO)</th>
+              <th>WebGPU<br>(Compute + Render Pipeline)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Sinnvolle Punktzahl</strong></td>
+              <td>$&lt; 1.000$ Punkte</td>
+              <td><strong>$100 \dots 15.000$ Punkte</strong></td>
+              <td>$10.000 \dots 2.000.000$</td>
+              <td>$&gt; 100.000 \dots 10.000.000+$</td>
+            </tr>
+            <tr>
+              <td><strong>Daten-Transfer pro Frame</strong></td>
+              <td>Alle $N$ Punkte + Array-Allokation</td>
+              <td>Alle $N$ Punkte via <code>lineTo()</code> (Zero-Alloc)</td>
+              <td><strong>Nur $\Delta N$ neue Punkte</strong> via <code>bufferSubData</code></td>
+              <td><strong>Nur $\Delta N$ neue Punkte</strong> via <code>writeBuffer</code></td>
+            </tr>
+            <tr>
+              <td><strong>Linienqualität (Dicke, Joins, AA)</strong></td>
+              <td>Sehr gut</td>
+              <td><strong>Perfekt (nativ durch Browser/Skia)</strong></td>
+              <td>Schwierig (erfordert Dreiecks-Tessellation)</td>
+              <td>Schwierig (erfordert Dreiecks-Tessellation)</td>
+            </tr>
+            <tr>
+              <td><strong>Code-Umfang &amp; Lesbarkeit</strong></td>
+              <td>~10 Zeilen (aber langsam)</td>
+              <td><strong>~25 Zeilen (extrem schnell &amp; klar)</strong></td>
+              <td>~150–300 Zeilen (GLSL + Buffer-State)</td>
+              <td>~250–400 Zeilen (WGSL + BindGroups)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="grid-2" style="margin-top: 14px;">
+          <div class="callout" style="margin-top:0;">
+            <strong>Takeaway 1 (Netzwerk &amp; FPS):</strong><br>
+            <code>adc_delta</code> liefert <strong>20 Pakete/s</strong> à 10 Samples ($\approx 120\,\text{Bytes}$). Wer CPU/Akku sparen will, koppelt <code>redraw()</code> direkt an den Paketempfang (20 FPS); wer 60-FPS-Gleiten will, nutzt ein zeitinterpoliertes Sichtfenster.
+          </div>
+          <div class="callout" style="margin-top:0;">
+            <strong>Takeaway 2 (Plotting-Engine):</strong><br>
+            Für 1–4 Kanäle bei $200\,\text{Hz}$ ist der direkte Zugriff auf den <strong>HTML5 2D-Canvas (<code>drawingContext</code>)</strong> in Kombination mit unserem Zero-Allocation <code>RingBuffer</code> der klare Sweet Spot aus Höchstleistung und Lehr-Verständlichkeit.
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: "c/t",
+      width: 1320,
+      height: 780,
+      margin: 0.05,
+      transition: "slide",
+      plugins: [RevealHighlight, RevealMath.KaTeX]
+    });
+  </script>
+</body>
+</html>

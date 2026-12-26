@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced Deep-Dive: Echtzeit-EKG-Architektur, DSP &amp; Code (Arduino Uno Q &amp; p5.js)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css" id="theme" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    :root {
+      --r-main-font-size: 23px;
+      --r-heading-color: #0f172a;
+      --r-main-color: #1e293b;
+      --r-link-color: #0284c7;
+      --ecg-red: #b91c1c;
+      --uno-teal: #00797c;
+      --code-bg: #1e293b;
+    }
+    .reveal {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(to right, rgba(226, 232, 240, 0.7) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.7) 1px, transparent 1px),
+        linear-gradient(to right, rgba(148, 163, 184, 0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.45) 1px, transparent 1px);
+      background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+    }
+    .reveal .slides section {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 26px 38px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+      border-top: 6px solid #0f172a;
+      box-sizing: border-box;
+    }
+    .reveal h1, .reveal h2, .reveal h3 {
+      text-transform: none;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .reveal h1 { font-size: 1.75em; color: #0f172a; margin-bottom: 0.2em; }
+    .reveal h2 { font-size: 1.28em; color: #0f172a; margin-bottom: 0.35em; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }
+    .reveal h3 { font-size: 0.95em; color: var(--uno-teal); margin-bottom: 0.4em; }
+    .reveal p, .reveal li { line-height: 1.42; font-size: 0.85em; }
+    .reveal ul { margin-left: 1.1em; }
+    .reveal li { margin-bottom: 0.3em; }
+    .badge {
+      display: inline-block;
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-size: 0.62em;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+    .badge-arch { background: #e0f2fe; color: #0369a1; }
+    .badge-proto { background: #fef3c7; color: #b45309; }
+    .badge-dsp { background: #f3e8ff; color: #6d28d9; }
+    .badge-perf { background: #dcfce7; color: #15803d; }
+    .badge-code { background: #fee2e2; color: #b91c1c; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+      margin-top: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-top: 10px;
+    }
+    .card {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 13px 16px;
+    }
+    .card-dark {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1.5px solid #334155;
+    }
+    .card-dark h4 { color: #38bdf8 !important; }
+    .card-accent {
+      background: #fff1f2;
+      border: 1.5px solid #fecdd3;
+    }
+    .card-teal {
+      background: #f0fdfa;
+      border: 1.5px solid #99f6e4;
+    }
+    .card h4 {
+      margin: 0 0 6px 0;
+      font-size: 0.9em;
+      color: #0f172a;
+    }
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 14px 0;
+      text-align: center;
+    }
+    .flow-step {
+      flex: 1;
+      background: #ffffff;
+      border: 2px solid #94a3b8;
+      border-radius: 8px;
+      padding: 10px 8px;
+      font-size: 0.74em;
+    }
+    .flow-step strong {
+      display: block;
+      color: #0f172a;
+      font-size: 1.02em;
+      margin-bottom: 3px;
+    }
+    .flow-arrow {
+      font-size: 1.2em;
+      color: #475569;
+      font-weight: bold;
+    }
+    .bit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: monospace;
+      font-size: 0.72em;
+      margin: 10px 0;
+      text-align: center;
+    }
+    .bit-table th, .bit-table td {
+      border: 1.5px solid #334155;
+      padding: 6px 4px;
+    }
+    .bit-tag-cell { background: #fef08a; font-weight: bold; color: #713f12; }
+    .bit-val-cell { background: #bae6fd; font-weight: bold; color: #0c4a6e; }
+
+    .reveal pre {
+      width: 100%;
+      margin: 8px 0;
+      font-size: 0.58em;
+      line-height: 1.35;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-radius: 8px;
+    }
+    .reveal code {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    .reveal table {
+      width: 100%;
+      font-size: 0.72em;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+    .reveal table th {
+      background: #e2e8f0;
+      color: #0f172a;
+      padding: 8px 10px;
+      border-bottom: 2px solid #94a3b8;
+    }
+    .reveal table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .callout {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-left: 4px solid #0284c7;
+      background: #f0f9ff;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.78em;
+    }
+    .callout-warn {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-left: 4px solid #d97706;
+      background: #fffbeb;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.78em;
+    }
+    .formula-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 14px;
+      margin: 8px 0;
+      text-align: center;
+      font-size: 0.82em;
+    }
+    .footer-hint {
+      margin-top: 14px;
+      font-size: 0.62em;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- FOLIE 1: TITEL -->
+      <section>
+        <span class="badge badge-arch">Advanced Technical Deep-Dive &bull; Ingenieurinformatik &amp; Medizintechnik</span>
+        <h1>Echtzeit-EKG-Architektur, Protokoll &amp; DSP-Code</h1>
+        <h2>Technischer Durchstich: Vom STM32U585 (Zephyr) über Socket.IO bis zur Biquad- &amp; Deque-Pipeline in JavaScript</h2>
+
+        <div class="grid-3" style="margin-top: 18px;">
+          <div class="card">
+            <h4>1. Hardware &amp; Bridge (Uno Q)</h4>
+            <ul>
+              <li>Asymmetrisches Multiprocessing (AMP): Cortex-M33 vs. Cortex-A53</li>
+              <li>Zephyr RTOS Determinismus vs. Linux Jitter</li>
+              <li>Inter-Processor RPC über die Router Bridge</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>2. ADC-Framing &amp; Transport</h4>
+            <ul>
+              <li>14-Bit SAR-ADC ($f_s = 200\,\text{Hz}$, Nyquist $100\,\text{Hz}$)</li>
+              <li>16-Bit Self-Tagged Sample Bit-Packing</li>
+              <li>Delta-Zeitkodierung (<code>dt[]</code>) &amp; CORS/Loopback-Besonderheiten</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>3. Browser-DSP &amp; Rendering</h4>
+            <ul>
+              <li>Zero-Allocation RingBuffer ($O(1)$)</li>
+              <li>Biquad Direct Form I &amp; RBJ Audio-EQ-Formeln</li>
+              <li>$O(1)$ Monotone Deques im adaptiven R-Peak-Detektor</li>
+            </ul>
+          </div>
+        </div>
+        <div class="footer-hint">
+          <span>Navigation: Pfeiltasten &larr; &rarr; &bull; Vollbild: [F] &bull; Übersicht: [ESC]</span>
+          <span>Code-Basis: UnoQ_Scope_for_p5js / p5js-EKG</span>
+        </div>
+      </section>
+
+      <!-- FOLIE 2: AMP ARCHITEKTUR ARDUINO UNO Q -->
+      <section>
+        <span class="badge badge-arch">Modul 1 &bull; Systemarchitektur</span>
+        <h2>Arduino Uno Q: Asymmetrisches Multiprocessing (AMP)</h2>
+        <p>Warum scheitert präzise Biosignal-Abtastung unter reinem Linux, und wie löst die Dual-Brain-Architektur des Uno Q den Zielkonflikt aus <strong>Hard Real-Time Sampling</strong> und <strong>High-Level Networking</strong>?</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Architektur-Ebene</th>
+              <th>Real-Time Domain (MCU)</th>
+              <th>Application Domain (MPU)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>SoC / Core</strong></td>
+              <td>STMicroelectronics <strong>STM32U585</strong> (ARM Cortex-M33 @ 160 MHz, FPU, DSP-Befehlssatz)</td>
+              <td>Qualcomm <strong>Dragonwing QRB2210</strong> (4&times; ARM Cortex-A53 @ 2.0 GHz, Adreno GPU)</td>
+            </tr>
+            <tr>
+              <td><strong>OS / Scheduling</strong></td>
+              <td><strong>Zephyr RTOS</strong> + Arduino Core (präemptives Echtzeit-Scheduling, Interrupt-Latenzen $&lt; 10\,\mu\text{s}$)</td>
+              <td><strong>Debian Linux</strong> (CFS-Scheduler, Context-Switches, Netzwerk-Stack, Latenz-Spitzen im ms-Bereich)</td>
+            </tr>
+            <tr>
+              <td><strong>Analog-Peripherie</strong></td>
+              <td>Nativer <strong>14-Bit SAR-ADC</strong> ($0\dots 16383$), Hardware-Timer-gestütztes Sampling</td>
+              <td>Keine deterministische Analog-Peripherie</td>
+            </tr>
+            <tr>
+              <td><strong>Rolle in UnoQ_Scope</strong></td>
+              <td>Exaktes Abtasten mit $T_s = 5{,}000\,\text{ms}$ ($200\,\text{Hz}$), Ringpufferung &amp; Kanal-Tagging</td>
+              <td>Asynchrones Abholen der Batches via RPC, WebSocket-Server (Socket.IO / ASGI)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>Bedeutung von Sampling-Jitter für digitale Filter:</strong> Unsere Biquad-Filter (insb. der schmalbandige $50\,\text{Hz}$ Notch mit $Q=10$) setzen eine äquidistante Abtastung $\Delta t = 1/f_s = \text{const.}$ voraus. Schwankt $\Delta t$ durch Linux-Scheduling-Jitter, verschiebt sich die digitale Sperrfrequenz $\omega_0 = 2\pi f_0 / f_s$ und das $50\,\text{Hz}$-Netzbrummen bricht durch!
+        </div>
+      </section>
+
+      <!-- FOLIE 3: ROUTER BRIDGE & END-TO-END STACK -->
+      <section>
+        <span class="badge badge-arch">Modul 1 &bull; Inter-Processor Communication (IPC)</span>
+        <h2>Software-Stack: Von <code>sketch.ino</code> über die Router Bridge zu <code>p5.js</code></h2>
+
+        <div class="flow-diagram">
+          <div class="flow-step" style="border-color:#0284c7; background:#f0f9ff;">
+            <strong>1. MCU (<code>sketch.ino</code>)</strong>
+            Timer/Loop @ $200\,\text{Hz}$<br>
+            <code>analogRead()</code> &rarr; 16-Bit Tagged Frame Buffer
+          </div>
+          <div class="flow-arrow">&harr;<br><span style="font-size:0.55em;">Router Bridge<br>(RPC / MsgPack)</span></div>
+          <div class="flow-step" style="border-color:#d97706; background:#fffbeb;">
+            <strong>2. MPU (<code>main.py</code>)</strong>
+            Python Poll-Worker<br>
+            Berechnet <code>t0</code> &amp; <code>dt[]</code>, emittiert via Socket.IO
+          </div>
+          <div class="flow-arrow">&harr;<br><span style="font-size:0.55em;">WebSocket (EIO=4)<br>ws://127.0.0.1:7000</span></div>
+          <div class="flow-step" style="border-color:#16a34a; background:#f0fdf4;">
+            <strong>3. Browser (<code>p5.js</code>)</strong>
+            <code>transport.js</code> &rarr; <code>adc_channel.js</code> &rarr; <code>filters.js</code>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>Steuerungspfad (Control Plane: Browser &rarr; MCU)</h4>
+            <ul>
+              <li>Browser sendet <code>socket.emit("configure_adc", { channels: [0] })</code>.</li>
+              <li><code>main.py</code> empfängt das Event und ruft über die Uno-Q <strong>Router Bridge</strong> synchron die registrierte C++-Funktion auf dem STM32 auf.</li>
+              <li>Der STM32 sortiert die aktiven Pins aufsteigend, weist jedem Pin einen <strong>2-Bit Tag-Index (0..3)</strong> zu, leert den Puffer und bestätigt mit <code>configure_adc_response</code>.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Datenpfad (Data Plane: MCU &rarr; Browser)</h4>
+            <ul>
+              <li>Daten fließen <strong>nicht</strong> Sample-einzeln über das Netzwerk (zu hoher Header-Overhead bei $200\,\text{Hz}$).</li>
+              <li>Stattdessen werden Samples auf der MCU gebündelt (Batching) und vom Python-Relay als kompakte Delta-Frames (<code>adc_delta</code>) mit ca. $20\text{–}30\,\text{Hz}$ Paketrate an alle verbundenen Clients gestreamt.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 4: ADC AUFLÖSUNG, NYQUIST & SELF-TAGGED SAMPLES -->
+      <section>
+        <span class="badge badge-proto">Modul 2 &bull; ADC-Quantisierung &amp; Bit-Level Framing</span>
+        <h2>14-Bit Quantisierung &amp; 16-Bit „Self-Tagged Sample“-Protokoll</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>ADC-Parameter &amp; Abtasttheorem</h4>
+            <ul>
+              <li><strong>Abtastrate:</strong> $f_s = 200\,\text{Hz}$ ($\Delta t = 5\,\text{ms}$)</li>
+              <li><strong>Nyquist-Frequenz:</strong> $f_{\text{Nyquist}} = \frac{f_s}{2} = 100\,\text{Hz}$<br>
+                  <em>(Diagnose-EKG-Spektrum liegt bei $0{,}5\dots 40\,\text{Hz}$, $50\,\text{Hz}$ Störung liegt sicher unterhalb von $100\,\text{Hz}$ &rarr; kein Aliasing!)</em></li>
+              <li><strong>Quantisierung (14 Bit bei $V_{\text{ref}} = 3{,}3\,\text{V}$):</strong>
+                $$\text{LSB} = \frac{3{,}3\,\text{V}}{2^{14}} = \frac{3{,}3\,\text{V}}{16384} \approx 201{,}4\,\mu\text{V / Code}$$
+              </li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Warum „Self-Tagged Samples“?</h4>
+            <ul>
+              <li>Bei Mehrkanal-Betrieb (`channels: [0, 2, 4]`) liegen die Samples im Puffer verschachtelt (interleaved).</li>
+              <li>Geht beim Ringpuffer-Überlauf ein Sample verloren, verschiebt sich bei reinem Round-Robin die Kanalzuordnung dauerhaft!</li>
+              <li><strong>Lösung:</strong> Jedes 16-Bit-Wort enthält in den oberen 2 Bits seinen Kanal-Tag ($0\dots 3$) und in den unteren 14 Bits den ADC-Rohwert ($0\dots 16383$).</li>
+            </ul>
+          </div>
+        </div>
+
+        <table class="bit-table">
+          <tr>
+            <th colspan="2" class="bit-tag-cell">Bit 15 .. Bit 14 (2 Bit MSB)</th>
+            <th colspan="14" class="bit-val-cell">Bit 13 .. Bit 0 (14 Bit LSB)</th>
+          </tr>
+          <tr>
+            <td colspan="2" class="bit-tag-cell"><code>channelIndex</code> (0..3)<br>Maske: <code>(val &gt;&gt; 14) &amp; 0x3</code></td>
+            <td colspan="14" class="bit-val-cell"><code>rawValue</code> ($0 \dots 16383 = \text{0x0000}\dots\text{0x3FFF}$)<br>Maske: <code>val &amp; 0x3FFF</code></td>
+          </tr>
+        </table>
+      </section>
+
+      <!-- FOLIE 5: TRANSPORT.JS - NETZWERK & CORS DEEP DIVE -->
+      <section>
+        <span class="badge badge-code">Modul 2 &bull; Code-Analyse: transport.js (Teil 1)</span>
+        <h2>WebSocket-Transport, Loopback-Security &amp; Verbindung</h2>
+        <p>Blick in <code>transport.js</code> (Zeilen 37–63): Warum wird <code>127.0.0.1</code> statt <code>localhost</code> erzwungen und warum wird das Engine.IO HTTP-Polling übersprungen?</p>
+
+        <pre><code class="language-javascript">// transport.js (Zeilen 37-63)
+const BACKEND_URL = "http://127.0.0.1:7000";
+
+let socket;
+let baseT0 = null;   // Sitzungsweiter Zeitanker (ms) für konsistente Relativzeit
+let lastMeta = null; // Optionales Telemetrie-Objekt {status, last_count, sampling_rate_hz}
+
+function connectBackend() {
+  // Erzwingt direktes WebSocket-Upgrade ohne vorherigen XHR-Polling-Handshake
+  socket = io(BACKEND_URL, { transports: ["websocket"] });
+
+  socket.on("connect", () => console.log("[transport] connected to", BACKEND_URL));
+  socket.on("disconnect", () => {
+    console.log("[transport] disconnected");
+    baseT0 = null; // Zeitanker bei Verbindungsverlust zurücksetzen
+  });
+
+  socket.on("adc_meta", (meta) => { lastMeta = meta; });
+  socket.on("adc_frame", handleFullFrame);
+  socket.on("adc_delta", handleDelta);
+}</code></pre>
+
+        <div class="grid-2">
+          <div class="callout">
+            <strong>Hintergrund 1: <code>127.0.0.1</code> vs. <code>localhost</code></strong><br>
+            Wird der Sketch aus einer HTTPS-Umgebung (z. B. <code>https://preview.p5js.org</code>) geladen, greift die <em>Mixed-Content- / Private Network Access</em>-Policy des Browsers. Für die literale Loopback-IP <code>127.0.0.1</code> gewähren Browser (insb. Firefox) eine Sicherheitsausnahme, während der DNS-Name <code>localhost</code> bei XHR/CORS oft lautlos mit <code>status (null)</code> blockiert wird.
+          </div>
+          <div class="callout-warn">
+            <strong>Hintergrund 2: <code>transports: ["websocket"]</code></strong><br>
+            Standardmäßig startet Socket.IO mit HTTP-Long-Polling (XHR) und führt erst danach ein Upgrade auf WebSockets durch. Durch <code>transports: ["websocket"]</code> wird sofort ein nativer RFC-6455 WebSocket-Handshake ausgeführt, was Latenz und CORS-Preflight-Probleme eliminiert.
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 6: TRANSPORT.JS - DEMUX & ZEITREKONSTRUKTION -->
+      <section>
+        <span class="badge badge-code">Modul 2 &bull; Code-Analyse: transport.js (Teil 2)</span>
+        <h2>Bit-Decoding, Demultiplexing &amp; Delta-Zeitachsen-Rekonstruktion</h2>
+        <p>In <code>transport.js</code> (Zeilen 67–119) werden die 16-Bit-Werte entpackt, nach Kanal getrennt und die differenziellen Zeitstempel (<code>dt[]</code>) auf eine gemeinsame Sitzungs-Zeitachse (relativ zu <code>baseT0</code>) abgebildet:</p>
+
+        <pre><code class="language-javascript">// transport.js (Zeilen 67-119)
+function decodeTagged(taggedValue) {
+  return {
+    channelIndex: (taggedValue &gt;&gt; 14) &amp; 0x3, // Bitshift um 14 nach rechts, 2-Bit-Maske (0b11)
+    rawValue: taggedValue &amp; 0x3fff,          // 14-Bit-Maske (0b0011_1111_1111_1111 = 16383)
+  };
+}
+
+function demuxAndDispatch(values, timestamps) {
+  const grouped = {}; // tagIndex -> { samples: [], timestamps: [] }
+  for (let i = 0; i &lt; values.length; i++) {
+    const { channelIndex, rawValue } = decodeTagged(values[i]);
+    if (!grouped[channelIndex]) grouped[channelIndex] = { samples: [], timestamps: [] };
+    grouped[channelIndex].samples.push(rawValue);
+    grouped[channelIndex].timestamps.push(timestamps[i]);
+  }
+  Object.keys(grouped).forEach((key) =&gt; {
+    const channel = activeAdcChannelOrder[Number(key)];
+    if (channel) channel._dispatch(grouped[key].samples, grouped[key].timestamps);
+  });
+}
+
+function handleDelta(payload) {
+  if (!payload || !payload.y || !payload.dt) return;
+  if (baseT0 === null) baseT0 = payload.t0; // Falls adc_frame verpasst wurde
+
+  let absoluteT = payload.t0;               // Absoluter Zeitstempel des 1. Samples in diesem Batch
+  const timestamps = new Array(payload.y.length);
+  for (let i = 0; i &lt; payload.y.length; i++) {
+    if (i &gt; 0) absoluteT += payload.dt[i];  // Kumulative Summe der Zeitdifferenzen dt[i] (dt[0] === 0)
+    timestamps[i] = absoluteT - baseT0;     // Normierung auf Sitzungsstart t = 0 ms
+  }
+  demuxAndDispatch(payload.y, timestamps);
+}</code></pre>
+      </section>
+
+      <!-- FOLIE 7: ADC_CHANNEL.JS - RPC & CLOSURE ISOLATION -->
+      <section>
+        <span class="badge badge-code">Modul 3 &bull; Code-Analyse: adc_channel.js</span>
+        <h2>Asynchrone Hardware-Konfiguration &amp; Kanal-Isolation</h2>
+        <p>Warum verwendet <code>adc_channel.js</code> zwei verschiedene Datenstrukturen (<code>activeAdcChannels</code> vs. <code>activeAdcChannelOrder</code>) und ein Publish/Subscribe-Muster pro Kanal?</p>
+
+        <pre><code class="language-javascript">// adc_channel.js (Zeilen 19-69)
+let activeAdcChannels = {};     // Map: Pin-Nummer (z.B. 2 für A2) -> AdcChannel (für den Nutzer im Sketch)
+let activeAdcChannelOrder = []; // Array: Tag-Index (0..3) -> AdcChannel (für den Demuxer in transport.js)
+
+class AdcChannel {
+  constructor(id, bufferSize) {
+    this.id = id;
+    this.buffer = new RingBuffer(bufferSize);
+    this.listeners = [];
+  }
+  onData(fn) { this.listeners.push(fn); }
+  _dispatch(samples, timestamps) {
+    this.listeners.forEach((fn) =&gt; fn(samples, timestamps));
+  }
+}
+
+function setupADC({ channels, bufferSize }) {
+  return new Promise((resolve, reject) =&gt; {
+    socket.emit("configure_adc", { channels });
+    socket.once("configure_adc_response", (result) =&gt; {
+      if (!result || result.error) {
+        reject(new Error((result &amp;&amp; result.error) || "configure_adc failed"));
+        return;
+      }
+      activeAdcChannels = {};
+      activeAdcChannelOrder = [];
+      // result.channels kommt vom Backend aufsteigend sortiert zurück!
+      result.channels.forEach((pinIndex) =&gt; {
+        const channel = new AdcChannel(pinIndex, bufferSize);
+        activeAdcChannels[pinIndex] = channel;     // Zugriff über Pin-Index: adc[pinIndex]
+        activeAdcChannelOrder.push(channel);       // Zugriff über 2-Bit Tag-Index (0..3)
+      });
+      resolve(activeAdcChannels);
+    });
+  });
+}</code></pre>
+
+        <div class="callout">
+          <strong>Architektur-Detail (Mapping Tag-Index &harr; Pin-Nummer):</strong> Wenn ein Sketch <code>channels: [2, 5]</code> (Pins A2 und A5) anfordert, vergibt die MCU für A2 den Tag <code>0</code> und für A5 den Tag <code>1</code>. <code>transport.js</code> schaut in <code>activeAdcChannelOrder[0]</code> nach, während der Entwickler im Sketch intuitiv <code>adc[2]</code> und <code>adc[5]</code> schreibt!
+        </div>
+      </section>
+
+      <!-- FOLIE 8: RING_BUFFER.JS - SPEICHERKOMPLEXITÄT & GC -->
+      <section>
+        <span class="badge badge-perf">Modul 3 &bull; Code-Analyse: ring_buffer.js</span>
+        <h2>Zero-Allocation RingBuffer: Vermeidung von Garbage-Collection-Stalls</h2>
+        <p>In einer 60-FPS-Echtzeitanwendung hat jeder Zeichen-Frame ein Zeitbudget von nur $\approx 16{,}6\,\text{ms}$. Warum wäre ein Standard-Array mit <code>shift()</code> oder <code>slice()</code> fatal?</p>
+
+        <div class="grid-2">
+          <div>
+            <pre><code class="language-javascript">// ring_buffer.js (Zeilen 12-54)
+class RingBuffer {
+  constructor(size) {
+    this.size = size;
+    this.data = new Array(size).fill(0);
+    this.writeIndex = 0;
+    this.count = 0;
+  }
+
+  push(value) {
+    this.data[this.writeIndex] = value;
+    this.writeIndex = (this.writeIndex + 1) % this.size;
+    this.count = Math.min(this.count + 1, this.size);
+  }
+
+  // Zero-Allocation Iteration in chronologischer Ordnung!
+  forEach(fn) {
+    if (this.count &lt; this.size) {
+      for (let i = 0; i &lt; this.count; i++) fn(this.data[i], i);
+      return;
+    }
+    let i = 0;
+    // 1. Älteste Hälfte: ab writeIndex bis zum Array-Ende
+    for (let j = this.writeIndex; j &lt; this.size; j++)
+      fn(this.data[j], i++);
+    // 2. Neueste Hälfte: ab Index 0 bis writeIndex - 1
+    for (let j = 0; j &lt; this.writeIndex; j++)
+      fn(this.data[j], i++);
+  }
+}</code></pre>
+          </div>
+          <div>
+            <div class="card">
+              <h4>Komplexitätsvergleich ($N = 800$, $60\,\text{FPS}$)</h4>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Operation</th>
+                    <th>Naives Array</th>
+                    <th><code>RingBuffer</code></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sample einfügen</td>
+                    <td><code>push() + shift()</code>:<br>$\mathcal{O}(N)$ Kopierarbeit</td>
+                    <td><code>push()</code> mit Modulo:<br>$\mathcal{O}(1)$ konstant</td>
+                  </tr>
+                  <tr>
+                    <td>Zeichen-Durchlauf</td>
+                    <td><code>toArray()</code>:<br>$60\times/\text{s}$ neues Array</td>
+                    <td><code>forEach(fn)</code>:<br><strong>0 Bytes Allokation</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="callout" style="margin-top:12px;">
+              <strong>Wie funktioniert das Aufrollen in <code>forEach()</code>?</strong><br>
+              Sobald der Puffer voll ist (<code>count === size</code>), zeigt <code>writeIndex</code> immer exakt auf das <strong>älteste</strong> Element im Array (das beim nächsten <code>push</code> überschrieben wird). Die erste <code>for</code>-Schleife liest daher von <code>writeIndex</code> bis <code>size - 1</code>, die zweite von <code>0</code> bis <code>writeIndex - 1</code>.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 9: FILTERS.JS - PIPELINE & BIQUAD MATHEMATIK -->
+      <section>
+        <span class="badge badge-dsp">Modul 3 &bull; Digitale Signalverarbeitung: filters.js (Teil 1)</span>
+        <h2>IIR-Biquad-Filter (2. Ordnung) &amp; Audio-EQ-Cookbook-Entwurf</h2>
+        <p>Die ersten drei Filterstufen (Hochpass $2\,\text{Hz}$, Notch $50\,\text{Hz}$, Tiefpass $40\,\text{Hz}$) sind als kaskadierte <strong>IIR-Biquad-Filter in Direct Form I</strong> implementiert:</p>
+
+        <div class="formula-box">
+          <strong>Übertragungsfunktion im $z$-Bereich &amp; Differenzengleichung im Zeitbereich:</strong><br>
+          $$H(z) = \frac{b_0 + b_1 z^{-1} + b_2 z^{-2}}{1 + a_1 z^{-1} + a_2 z^{-2}} \quad \Longleftrightarrow \quad y[n] = b_0 x[n] + b_1 x[n-1] + b_2 x[n-2] - a_1 y[n-1] - a_2 y[n-2]$$
+        </div>
+
+        <div class="grid-2">
+          <pre><code class="language-javascript">// filters.js (Zeilen 73-88): Direct Form I
+function makeBiquadStage(name, coeffs) {
+  // Zustandsspeicher in eigener Closure pro Instanz!
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return new FilterStage(name, (samples) =&gt;
+    samples.map((x) =&gt; {
+      const y = coeffs.b0 * x
+              + coeffs.b1 * x1 + coeffs.b2 * x2
+              - coeffs.a1 * y1 - coeffs.a2 * y2;
+      x2 = x1; x1 = x;
+      y2 = y1; y1 = y;
+      return y;
+    })
+  );
+}</code></pre>
+
+          <pre><code class="language-javascript">// filters.js (Zeilen 118-130): RBJ Notch-Koeffizienten
+function notchCoeffs(f0, fs, Q) {
+  const w0 = (2 * Math.PI * f0) / fs; // Normierte Kreisfrequenz
+  const alpha = Math.sin(w0) / (2 * Q); // Bandbreiten-Parameter
+  const cosw0 = Math.cos(w0);
+  const a0 = 1 + alpha;               // Normierungsfaktor
+  return {
+    b0: 1 / a0,
+    b1: (-2 * cosw0) / a0,
+    b2: 1 / a0,
+    a1: (-2 * cosw0) / a0,
+    a2: (1 - alpha) / a0,
+  };
+}</code></pre>
+        </div>
+
+        <div class="callout">
+          <strong>Rechenbeispiel für unseren $50\,\text{Hz}$-Notch bei $f_s = 200\,\text{Hz}$:</strong>
+          $\omega_0 = \frac{2\pi \cdot 50}{200} = \frac{\pi}{2} \implies \cos(\omega_0) = 0, \sin(\omega_0) = 1$. Dadurch werden $b_1 = a_1 = 0$! Die Nullstellen auf dem Einheitskreis liegen exakt bei $z = \pm j$, die Pole kurz dahinter bei Radius $r = \sqrt{a_2} = \sqrt{\frac{1-\alpha}{1+\alpha}}$ (gesteuert über die Güte $Q = 10$).
+        </div>
+      </section>
+
+      <!-- FOLIE 10: FILTERS.JS - MONOTONE DEQUES IM ADAPTIVEN FILTER -->
+      <section>
+        <span class="badge badge-dsp">Modul 3 &bull; Algorithmik in filters.js (Teil 2)</span>
+        <h2>Adaptiver R-Peak-Detektor: $\mathcal{O}(1)$ Sliding-Window Extrema</h2>
+        <p>Um die R-Zacken-Schwelle dynamisch an die aktuelle Signalamplitude anzupassen, benötigt <code>makeAdaptive(fs)</code> für jedes Sample das <strong>Minimum und Maximum der letzten 2 Sekunden</strong> ($M = 400$ Samples). Eine naive Suche per <code>Math.max(...window)</code> würde $400$ Vergleiche pro Sample kosten ($\mathcal{O}(N \cdot M)$). Wie schafft <code>updateWindow()</code> das in <strong>amortisiert $\mathcal{O}(1)$</strong>?</p>
+
+        <pre><code class="language-javascript">// filters.js (Zeilen 188-201): Monotone Deques (Double-Ended Queues) für O(1) Min/Max
+function updateWindow(sample) {
+  if (window.length === MAX_WINDOW_SIZE) {
+    const old = window.shift();
+    windowSum -= old;
+    // Wenn das herausfallende Element das aktuelle Maximum/Minimum war -> vorne entfernen
+    if (windowMax.length &amp;&amp; old === windowMax[0]) windowMax.shift();
+    if (windowMin.length &amp;&amp; old === windowMin[0]) windowMin.shift();
+  }
+  window.push(sample);
+  windowSum += sample;
+
+  // Monoton fallende Deque: Alle kleineren Vorgänger sind ab jetzt chancenlos -> hinten verwerfen!
+  while (windowMax.length &amp;&amp; windowMax[windowMax.length - 1] &lt; sample) windowMax.pop();
+  windowMax.push(sample);
+
+  // Monoton steigende Deque: Alle größeren Vorgänger hinten verwerfen!
+  while (windowMin.length &amp;&amp; windowMin[windowMin.length - 1] &gt; sample) windowMin.pop();
+  windowMin.push(sample);
+}</code></pre>
+
+        <div class="callout">
+          <strong>Algorithmische Invariante:</strong> In <code>windowMax</code> sind die Elemente streng monoton fallend sortiert. Deshalb steht das globale Maximum des gesamten 2-Sekunden-Fensters <strong>immer an Position <code>windowMax[0]</code></strong> (Zugriff in $\mathcal{O}(1)$). Da jedes Sample maximal einmal per <code>push</code> eingefügt und maximal einmal per <code>pop</code>/<code>shift</code> entfernt wird, beträgt der Aufwand pro Sample im Mittel exakt $\mathcal{O}(1)$!
+        </div>
+      </section>
+
+      <!-- FOLIE 11: FILTERS.JS - SCHWELLE, REFRAKTÄRZEIT & INHIBIT -->
+      <section>
+        <span class="badge badge-dsp">Modul 3 &bull; Code-Analyse: filters.js (Teil 3)</span>
+        <h2>Polaritätserkennung, Refraktärzeit &amp; QRS-Glättungs-Unterdrückung</h2>
+        <p>In <code>step(sample, t)</code> (Zeilen 203–250) werden R-Zacken-Erkennung, BPM-Berechnung und ein selektiv aussetzender Moving-Average-Filter ($0{,}2\,\text{s}$ = 40 Samples) kombiniert:</p>
+
+        <pre><code class="language-javascript">// filters.js (Zeilen 203-250)
+function step(sample, t) {
+  updateWindow(sample);
+  const localMax = windowMax[0], localMin = windowMin[0];
+  const localMean = windowSum / window.length;
+  const distMax = localMax - localMean, distMin = localMean - localMin;
+
+  // 1. Automatische Polaritäts- &amp; Schwellenberechnung (50% zwischen Mittelwert und dominantem Extremum)
+  let isCandidate;
+  if (distMax &gt;= distMin) {
+    peakPolarity = 1;
+    stage.threshold = localMean + 0.5 * distMax;
+    isCandidate = sample &gt; stage.threshold;
+  } else { // Falls Elektroden vertauscht sind (invertierter QRS-Komplex)
+    peakPolarity = -1;
+    stage.threshold = localMean - 0.5 * distMin;
+    isCandidate = sample &lt; stage.threshold;
+  }
+
+  // 2. R-Zacken-Detektion mit physiologischer Refraktärzeit (REFRACTORY_MS = 250 ms -> max. 240 BPM)
+  if (isCandidate &amp;&amp; t - lastRPeakTime &gt; REFRACTORY_MS) {
+    prevRPeakTime = lastRPeakTime;
+    lastRPeakTime = t;
+    if (prevRPeakTime &gt; 0) {
+      const rr = lastRPeakTime - prevRPeakTime; // R-R-Intervall in Millisekunden
+      if (rr &gt; 0) { stage.bpm = Math.round(60000 / rr); stage.polarity = peakPolarity; }
+    }
+    filterDisabled = true;
+    inhibitCounter = INHIBIT_TIME; // Für 0.05s (10 Samples) ungefiltert durchlassen!
+  }
+
+  // 3. Während des QRS-Komplexes Rohwert ausgeben, sonst gleitenden Mittelwert (0.2s Fenster)
+  if (filterDisabled &amp;&amp; inhibitCounter &gt; 0) { inhibitCounter -= 1; } else { filterDisabled = false; }
+  if (filterDisabled) return sample;
+
+  sumVal = sumVal - buffer[bufferIndex] + sample; // O(1) Running Sum für Moving Average
+  buffer[bufferIndex] = sample;
+  bufferIndex = (bufferIndex + 1) % WINDOW_SIZE;
+  return sumVal / WINDOW_SIZE;
+}</code></pre>
+      </section>
+
+      <!-- FOLIE 12: PLOTTING.JS - CANVAS 2D PERFORMANCE -->
+      <section>
+        <span class="badge badge-perf">Modul 3 &bull; Code-Analyse: plotting.js</span>
+        <h2>Hochperformantes Rendering: Nativer 2D-Context statt p5-Vertex-Overhead</h2>
+        <p>Warum umgeht <code>plotGraph()</code> in <code>plotting.js</code> die Standardfunktionen <code>map()</code>, <code>beginShape()</code> und <code>vertex()</code> von p5.js?</p>
+
+        <pre><code class="language-javascript">// plotting.js (Zeilen 35-88)
+function plotGraph(buffer, index = 0, total = 1) {
+  if (buffer.count &lt; 2) return null;
+  const bandHeight = height / total;
+  const yTop = index * bandHeight + PLOT_MARGIN;
+  const yBottom = (index + 1) * bandHeight - PLOT_MARGIN;
+
+  // Pass 1: Zero-Allocation Ermittlung von Zeit- und Wertebereich (Auto-Scaling)
+  let tMin, tMax, vMin = Infinity, vMax = -Infinity, first = true;
+  buffer.forEach((p) =&gt; {
+    if (first) { tMin = p.t; first = false; }
+    tMax = p.t; // Da t monoton wächst, ist das letzte Element automatisch tMax
+    if (p.v &lt; vMin) vMin = p.v;
+    if (p.v &gt; vMax) vMax = p.v;
+  });
+  if (vMin === vMax) { vMin -= 1; vMax += 1; } // Division durch 0 verhindern (Flatline)
+
+  // Skalierungsfaktoren einmalig pro Frame vorberechnen (statt 1600x p5.map() aufzurufen)
+  const xScale = width / (tMax - tMin || 1);
+  const yScale = (yBottom - yTop) / (vMax - vMin);
+
+  // Pass 2: Direktes Zeichnen auf der HTML5 Canvas 2D API (drawingContext)
+  noFill(); stroke(0);
+  const ctx = drawingContext;
+  ctx.beginPath();
+  let started = false;
+  buffer.forEach((p) =&gt; {
+    const x = (p.t - tMin) * xScale;
+    const y = yBottom - (p.v - vMin) * yScale; // Invertierte Y-Achse im Canvas (0 ist oben)
+    if (started) ctx.lineTo(x, y);
+    else { ctx.moveTo(x, y); started = true; }
+  });
+  ctx.stroke();
+  return { tMin, tMax, vMin, vMax }; // Rückgabe für das Status-HUD (spart dritten Durchlauf!)
+}</code></pre>
+      </section>
+
+      <!-- FOLIE 13: ADC0_SCOPE_DEMO.JS - HAUPTPROGRAMM & LIVE-STEUERUNG -->
+      <section>
+        <span class="badge badge-code">Modul 3 &bull; Code-Analyse: adc0_scope_demo.js</span>
+        <h2>Integration im Haupt-Sketch: Offscreen-Puffer, Live-Filter-Toggles &amp; CSV</h2>
+        <p>Wie greifen in <code>adc0_scope_demo.js</code> Initialisierung, Live-Steuerung der Filterstufen und Datenexport ineinander?</p>
+
+        <div class="grid-2">
+          <div>
+            <h4>1. Setup &amp; Live-Schalten der Filterstufen</h4>
+            <p>Da jede <code>FilterStage</code> ein boolesches Flag <code>stage.enabled</code> besitzt (geprüft in <code>FilterChain.run()</code>), lassen sich Filter zur Laufzeit ohne Neukonfiguration überbrücken (Bypass):</p>
+            <pre><code class="language-javascript">// In FilterChain.run(samples, timestamps):
+let s = samples;
+for (const stage of this.stages) {
+  if (stage.enabled) s = stage.process(s, timestamps);
+}
+return s;
+
+// In setupFilterToggleButtons() (adc0_scope_demo.js):
+btn.mousePressed(() =&gt; {
+  cfg.stage.enabled = !cfg.stage.enabled; // Live-Bypass!
+  btn.html(`${cfg.stage.enabled ? "✓" : "✗"} ${cfg.label}`);
+});</code></pre>
+          </div>
+          <div>
+            <h4>2. Offscreen-Raster &amp; CSV-Serialisierung</h4>
+            <p><code>createEcgGrid()</code> rendert 186 Linien einmalig in ein <code>p5.Graphics</code>-Objekt (Textur-Blit via <code>image(gridGfx, 0, 0)</code> statt 186 Draw-Calls pro Frame). Beim CSV-Export werden die <code>{t, v}</code>-Tupel extrahiert:</p>
+            <pre><code class="language-javascript">// In exportBufferAsCsv() (adc0_scope_demo.js):
+const dataArray = extractBufferArray(adc[0].buffer);
+const lines = ["index,time_sec,value"];
+
+for (let i = 0; i &lt; dataArray.length; i++) {
+  const item = dataArray[i];
+  const val = item.v ?? 0;
+  const timeSec = (item.t / 1000.0).toFixed(4);
+  lines.push(`${i},${timeSec},${val}`);
+}
+saveStrings(lines, `ecg_data_${getTimestamp()}`, "csv");</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 14: ZUSAMMENFASSUNG & DISKUSSIONSFRAGEN -->
+      <section>
+        <span class="badge badge-arch">Abschluss &bull; Engineering Trade-offs &amp; Weiterentwicklung</span>
+        <h2>Diskussionsfragen &amp; Erweiterungsideen für Fortgeschrittene</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>Fragen zur Systemarchitektur &amp; DSP</h4>
+            <ol style="font-size:0.82em; line-height:1.45;">
+              <li><strong>Filter-Einschwingverhalten:</strong> Was passiert mit den Zustandsvariablen (<code>x1, x2, y1, y2</code>) eines Biquad-Filters, wenn man es im Live-Betrieb deaktiviert und später wieder aktiviert?</li>
+              <li><strong>Phasenverzerrung (IIR vs. FIR):</strong> Unsere Biquad-Filter haben einen nichtlinearen Phasengang. Wie verändert ein steiler Hochpass ($f_0 &gt; 5\,\text{Hz}$) die Morphologie der ST-Strecke und T-Welle?</li>
+              <li><strong>Auto-Scaling-Artefakte:</strong> Warum springt die Skalierung der gesamten Kurve kurzzeitig zusammen, wenn eine Elektrode berührt wird (Motion Artifact), und wie könnte man ein gedämpftes Auto-Scaling implementieren?</li>
+            </ol>
+          </div>
+          <div class="card card-teal">
+            <h4>Mögliche Code-Erweiterungen im Labor</h4>
+            <ul>
+              <li><strong>Visuelle R-Peak-Marker:</strong> Einzeichnen der dynamischen Schwelle (<code>adaptiveStage.threshold</code>) als gestrichelte horizontale Linie in <code>plotGraph()</code>.</li>
+              <li><strong>Poincaré-Plot / HRV-Analyse:</strong> Speichern der R-R-Intervalle in einem zweiten <code>RingBuffer</code> zur Berechnung der Herzratenvariabilität (SDNN / RMSSD).</li>
+              <li><strong>Mehrkanal-Ableitung (Einthoven I, II, III):</strong> Erweiterung von <code>setupADC({ channels: [0, 1] })</code> zur synchronen Darstellung zweier Ableitungen mit <code>plotGraph(buf, 0, 2)</code> und <code>plotGraph(buf, 1, 2)</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: "c/t",
+      width: 1320,
+      height: 780,
+      margin: 0.05,
+      transition: "slide",
+      plugins: [RevealHighlight, RevealMath.KaTeX]
+    });
+  </script>
+</body>
+</html>

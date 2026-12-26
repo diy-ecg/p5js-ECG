@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vorlesung: Vom Herzschlag zum Browser-EKG (Arduino Uno Q &amp; p5.js)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/white.css" id="theme" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css" />
+  <style>
+    :root {
+      --r-main-font-size: 26px;
+      --r-heading-color: #1e293b;
+      --r-main-color: #334155;
+      --r-link-color: #c62828;
+      --ecg-red: #c62828;
+      --ecg-bg: #fef5f3;
+      --ecg-border: #e48c86;
+      --uno-teal: #008184;
+      --uno-dark: #005c5f;
+    }
+    .reveal {
+      background-color: #fcfaf9;
+      background-image:
+        linear-gradient(to right, rgba(245, 203, 198, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(245, 203, 198, 0.35) 1px, transparent 1px),
+        linear-gradient(to right, rgba(228, 140, 134, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(228, 140, 134, 0.35) 1px, transparent 1px);
+      background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+    }
+    .reveal .slides section {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.94);
+      padding: 32px 44px;
+      border-radius: 14px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      border-top: 6px solid var(--ecg-red);
+      box-sizing: border-box;
+    }
+    .reveal h1, .reveal h2, .reveal h3 {
+      text-transform: none;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .reveal h1 { font-size: 1.9em; color: var(--ecg-red); margin-bottom: 0.2em; }
+    .reveal h2 { font-size: 1.35em; color: #0f172a; margin-bottom: 0.4em; }
+    .reveal h3 { font-size: 1.0em; color: var(--uno-teal); margin-bottom: 0.5em; text-transform: uppercase; letter-spacing: 0.06em; }
+    .reveal p, .reveal li { line-height: 1.45; font-size: 0.88em; }
+    .reveal ul { margin-left: 1.1em; }
+    .reveal li { margin-bottom: 0.35em; }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.65em;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+    .badge-intro { background: #fee2e2; color: #991b1b; }
+    .badge-mod1 { background: #e0f2fe; color: #075985; }
+    .badge-mod2 { background: #fef3c7; color: #92400e; }
+    .badge-mod3 { background: #dcfce7; color: #166534; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+      margin-top: 14px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 18px;
+      margin-top: 14px;
+    }
+    .card {
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+    .card-accent {
+      background: #fff5f5;
+      border: 1.5px solid #feb2b2;
+    }
+    .card-teal {
+      background: #f0fdfa;
+      border: 1.5px solid #99f6e4;
+    }
+    .card h4 {
+      margin: 0 0 8px 0;
+      font-size: 0.95em;
+      color: #0f172a;
+    }
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 22px 0;
+      text-align: center;
+    }
+    .flow-step {
+      flex: 1;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 14px 10px;
+      font-size: 0.78em;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .flow-step strong {
+      display: block;
+      color: var(--ecg-red);
+      font-size: 1.05em;
+      margin-bottom: 4px;
+    }
+    .flow-arrow {
+      font-size: 1.4em;
+      color: #64748b;
+      font-weight: bold;
+    }
+    .bit-box {
+      display: flex;
+      border: 2px solid #1e293b;
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 18px 0;
+      font-family: monospace;
+      text-align: center;
+    }
+    .bit-tag {
+      flex: 2;
+      background: #fef08a;
+      padding: 14px 8px;
+      border-right: 2px solid #1e293b;
+    }
+    .bit-val {
+      flex: 14;
+      background: #bae6fd;
+      padding: 14px 8px;
+    }
+    .reveal pre {
+      width: 100%;
+      margin: 12px 0;
+      font-size: 0.62em;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+      border-radius: 8px;
+    }
+    .reveal table {
+      width: 100%;
+      font-size: 0.75em;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    .reveal table th {
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 10px 12px;
+      border-bottom: 2px solid #cbd5e1;
+    }
+    .reveal table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .callout {
+      margin-top: 16px;
+      padding: 12px 18px;
+      border-left: 5px solid var(--uno-teal);
+      background: #f0fdfa;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.82em;
+    }
+    .footer-hint {
+      margin-top: 18px;
+      font-size: 0.65em;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- FOLIE 1: TITEL -->
+      <section>
+        <span class="badge badge-intro">Vorlesung &bull; Biosignale &amp; Embedded Web</span>
+        <h1>Vom Herzschlag zum Browser-EKG</h1>
+        <h2>Echtzeit-Signalerfassung und digitale Filterung mit dem <strong>Arduino Uno Q</strong> &amp; <strong>p5.js</strong></h2>
+        <div class="grid-3" style="margin-top: 28px;">
+          <div class="card card-teal">
+            <h4>1. Arduino Uno Q</h4>
+            <p>Was bedeutet die <em>Dual-Brain-Architektur</em> (Mikrocontroller + Linux-Minicomputer auf einem Board)?</p>
+          </div>
+          <div class="card">
+            <h4>2. UnoQ_Scope_for_p5js</h4>
+            <p>Wie wird das analoge Herzsignal 200-mal pro Sekunde abgetastet und an den Browser geschickt?</p>
+          </div>
+          <div class="card card-accent">
+            <h4>3. p5.js EKG-Monitor</h4>
+            <p>Wie reinigen digitale Filter das verrauschte Signal und wie entsteht die Live-Kurve im Browser?</p>
+          </div>
+        </div>
+        <div class="footer-hint">
+          <span>Navigation: Pfeiltasten &larr; &rarr; &bull; Vollbild: Taste [F] &bull; Übersicht: Taste [ESC]</span>
+          <span>Basis: diy-ecg / UnoQ_Scope_for_p5js</span>
+        </div>
+      </section>
+
+      <!-- FOLIE 2: MOTIVATION -->
+      <section>
+        <span class="badge badge-intro">Einstieg &bull; Das Problem</span>
+        <h2>Was passiert auf dem Weg vom Herz zum Bildschirm?</h2>
+        <p>Ein EKG-Signal auf der Haut ist winzig (nur ca. <strong>1 Millivolt</strong>) und wird von vielen Störungen überlagert. Nach der analogen Verstärkung muss unser System vier Schritte meistern:</p>
+
+        <div class="flow-diagram">
+          <div class="flow-step">
+            <strong>1. Abtasten (ADC)</strong>
+            Exakt 200 Messungen pro Sekunde (alle 5 ms) am Pin <code>A0</code>
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step">
+            <strong>2. Übertragen</strong>
+            Messwerte bündeln und per WebSocket an den Browser senden
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step">
+            <strong>3. Filtern (DSP)</strong>
+            Atmungs-Drift &amp; 50-Hz-Steckdosenbrummen herausrechnen
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step">
+            <strong>4. Zeichnen (UI)</strong>
+            Flüssige Kurve (60 FPS) + Pulsberechnung (BPM)
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>Klassischer Arduino (Mikrocontroller)</h4>
+            <p>&#9989; Perfektes Taktgefühl (Millisekunden-genau)<br>
+               &#10060; Zu schwach für Webserver, komplexe Grafik &amp; Browser-Anbindung</p>
+          </div>
+          <div class="card">
+            <h4>Klassischer PC / Raspberry Pi (Linux)</h4>
+            <p>&#9989; Stark bei Netzwerk, Python, WebSockets &amp; Grafik<br>
+               &#10060; Kein exaktes Echtzeit-Timing (Hintergrundprozesse stören den Takt)</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOLIE 3: MODUL 1 - ARDUINO UNO Q -->
+      <section>
+        <span class="badge badge-mod1">Lehrschritt 1 &bull; Hardware-Plattform</span>
+        <h2>Der Arduino Uno Q: Zwei Gehirne auf einem Board</h2>
+        <p>Der <strong>Arduino Uno Q</strong> kombiniert einen Echtzeit-Mikrocontroller (MCU) und einen vollwertigen Linux-Prozessor (MPU) auf einer einzigen Platine:</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Merkmal</th>
+              <th>&#129504; Gehirn 1: Echtzeit-MCU</th>
+              <th>&#128187; Gehirn 2: Linux-MPU</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Chip</strong></td>
+              <td><strong>STM32U585</strong> (ARM Cortex-M33)</td>
+              <td><strong>Qualcomm Dragonwing QRB2210</strong> (Quad-Core)</td>
+            </tr>
+            <tr>
+              <td><strong>System</strong></td>
+              <td>Echtzeit-OS (Zephyr + Arduino-Kern)</td>
+              <td>Debian Linux (2–4 GB RAM, 16 GB Speicher)</td>
+            </tr>
+            <tr>
+              <td><strong>Aufgabe beim EKG</strong></td>
+              <td>Exakt alle 5 ms Spannung an Pin <code>A0</code> messen (14-Bit ADC)</td>
+              <td>Daten abholen und per <strong>Socket.IO</strong> an den Browser streamen</td>
+            </tr>
+            <tr>
+              <td><strong>Programmiersprache</strong></td>
+              <td>Arduino C / C++ (<code>sketch.ino</code>)</td>
+              <td>Python (<code>main.py</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>Warum ist das ideal für unser EKG?</strong> Der STM32-Chip garantiert, dass kein einziger Herzschlag-Messpunkt zu spät gemessen wird, während der Linux-Chip sich mühelos um die WebSocket-Verbindung zum Browser kümmert.
+        </div>
+      </section>
+
+      <!-- FOLIE 4: MODUL 1 - PROGRAMMIERUNG & ROUTER BRIDGE -->
+      <section>
+        <span class="badge badge-mod1">Lehrschritt 1 &bull; Programmierung</span>
+        <h2>Wie wird der Arduino Uno Q programmiert?</h2>
+        <p>Im <strong>Arduino App Lab</strong> besteht eine Anwendung („App“) aus zwei Teilen, die über eine interne Datenautobahn – die <strong>Router Bridge</strong> – miteinander sprechen:</p>
+
+        <div class="flow-diagram">
+          <div class="flow-step" style="border-color: #0284c7; background: #f0f9ff;">
+            <strong>STM32 (MCU)</strong>
+            <code>sketch.ino</code> (C++)<br>
+            Liest Pin <code>A0</code> aus und speichert Werte im Puffer
+          </div>
+          <div class="flow-arrow">&harr;<br><span style="font-size:0.5em;">Router Bridge (RPC)</span></div>
+          <div class="flow-step" style="border-color: #d97706; background: #fffbeb;">
+            <strong>Qualcomm Linux (MPU)</strong>
+            <code>main.py</code> (Python)<br>
+            Holt Datenpakete ab &amp; startet WebSocket-Server
+          </div>
+          <div class="flow-arrow">&harr;<br><span style="font-size:0.5em;">Socket.IO (Port 7000)</span></div>
+          <div class="flow-step" style="border-color: #16a34a; background: #f0fdf4;">
+            <strong>Web-Browser</strong>
+            <code>p5.js</code> (JavaScript)<br>
+            Filtert das EKG &amp; zeichnet den Monitor
+          </div>
+        </div>
+
+        <ul>
+          <li><strong>Router Bridge (RPC = Remote Procedure Call):</strong> Das Python-Skript auf der Linux-Seite kann C++-Funktionen auf dem Mikrocontroller direkt beim Namen aufrufen (z. B. <em>„Aktiviere Kanal A0“</em> oder <em>„Gib mir die neuesten Messwerte“</em>).</li>
+          <li><strong>Socket.IO (WebSocket):</strong> Vom Python-Programm aus gehen die Daten über <code>http://127.0.0.1:7000</code> live an unseren Browser.</li>
+        </ul>
+      </section>
+
+      <!-- FOLIE 5: MODUL 2 - UNOQ_SCOPE_FOR_P5JS KONZEPT -->
+      <section>
+        <span class="badge badge-mod2">Lehrschritt 2 &bull; UnoQ_Scope_for_p5js</span>
+        <h2>Die Idee hinter „UnoQ_Scope_for_p5js“</h2>
+        <p>Normalerweise gilt bei Arduino-Projekten: Bei jeder kleinen Änderung muss der C++-Code neu kompiliert und auf das Board übertragen werden (dauert oft 30–60 Sekunden).</p>
+
+        <div class="grid-2">
+          <div class="card card-teal">
+            <h4>&#128295; Stabiles Backend („Install Once“)</h4>
+            <p>Das Projekt <code>UnoQ_Scope_for_p5js</code> installiert ein fertiges Universal-Programm auf dem Uno Q. Es stellt die Analogeingänge (<code>A0–A5</code>) wie ein digitales Oszilloskop über das Netzwerk bereit.</p>
+          </div>
+          <div class="card card-accent">
+            <h4>&#9889; Live-Coding im Browser (p5.js)</h4>
+            <p>Welcher Pin gemessen wird, welche Filter aktiv sind und wie das EKG aussieht, programmieren wir <strong>komplett in JavaScript (p5.js)</strong>. Änderung speichern &rarr; Browser aktualisieren &rarr; sofort live!</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Was macht der ADC (Analog-Digital-Wandler) dabei genau?</strong><br>
+          Er wandelt die analoge EKG-Spannung ($0\,\text{V}$ bis $3{,}3\,\text{V}$) an Pin <code>A0</code> genau <strong>200-mal pro Sekunde (200 Hz)</strong> in eine fein abgestufte <strong>14-Bit-Zahl zwischen 0 und 16.383</strong> um ($2^{14} = 16.384$ Stufen).
+        </div>
+      </section>
+
+      <!-- FOLIE 6: MODUL 2 - SELF-TAGGED SAMPLES -->
+      <section>
+        <span class="badge badge-mod2">Lehrschritt 2 &bull; Datenformat des ADC</span>
+        <h2>Wie sind die ADC-Messwerte verpackt?</h2>
+        <p>Da <code>UnoQ_Scope_for_p5js</code> bis zu 4 Kanäle gleichzeitig übertragen kann, trägt jeder einzelne 16-Bit-Messwert sein eigenes „Namensschild“ (<strong>Self-Tagged Sample</strong>):</p>
+
+        <div class="bit-box">
+          <div class="bit-tag">
+            <strong>Bits 15..14 (2 Bit)</strong><br>
+            Kanal-Nummer (0..3)
+          </div>
+          <div class="bit-val">
+            <strong>Bits 13..0 (14 Bit)</strong><br>
+            Eigentlicher ADC-Messwert (0 .. 16.383)
+          </div>
+        </div>
+
+        <p>In unserer Datei <code>transport.js</code> packt die Funktion <code>decodeTagged()</code> jedes ankommende Zahlenpaket mit zwei einfachen Bit-Operationen wieder aus:</p>
+
+        <pre><code class="language-javascript">// Aus transport.js:
+function decodeTagged(taggedValue) {
+  return {
+    channelIndex: (taggedValue &gt;&gt; 14) &amp; 0x3, // Obere 2 Bits nach rechts schieben -> Kanal (0..3)
+    rawValue: taggedValue &amp; 0x3fff,          // Untere 14 Bitsbehalten -> Messwert (0..16383)
+  };
+}</code></pre>
+      </section>
+
+      <!-- FOLIE 7: MODUL 2 - ZEITACHSE & STREAMING -->
+      <section>
+        <span class="badge badge-mod2">Lehrschritt 2 &bull; Live-Streaming</span>
+        <h2>Wie kommen Daten und Zeitstempel in den Browser?</h2>
+        <p>Die Datei <code>transport.js</code> verbindet sich mit <code>http://127.0.0.1:7000</code> und empfängt zwei Arten von Nachrichten:</p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>1. <code>adc_frame</code> (Start-Paket)</h4>
+            <p>Kommt <strong>einmalig beim Verbinden</strong>. Enthält die bisher gesammelten Messwerte, damit der Bildschirm sofort gefüllt ist, und legt den Startzeitpunkt <code>baseT0</code> fest.</p>
+          </div>
+          <div class="card">
+            <h4>2. <code>adc_delta</code> (Laufende Updates)</h4>
+            <p>Kommt <strong>laufend im Betrieb</strong> und liefert nur die neuesten Messwerte (<code>y[]</code>) sowie die kleinen Zeitabstände (<code>dt[]</code> in Millisekunden) von Punkt zu Punkt.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-javascript">// Aus transport.js: Aus den kleinen Zeitabständen (dt) wird eine fortlaufende Zeitachse (timestamps)
+let absoluteT = payload.t0;
+for (let i = 0; i &lt; payload.y.length; i++) {
+  if (i &gt; 0) absoluteT += payload.dt[i];      // Zeitabstand zum vorherigen Punkt addieren (ca. 5 ms)
+  timestamps[i] = absoluteT - baseT0;         // Zeit in ms seit Start der Sitzung
+}</code></pre>
+      </section>
+
+      <!-- FOLIE 8: MODUL 3 - DATEIÜBERSICHT -->
+      <section>
+        <span class="badge badge-mod3">Lehrschritt 3 &bull; Das p5.js Projekt</span>
+        <h2>Übersicht: Welche Datei macht was im Projektordner?</h2>
+        <p>Unser bereinigtes Projekt besteht aus <strong>6 übersichtlichen Dateien</strong>, die wie am Fließband zusammenarbeiten:</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Nr.</th>
+              <th>Dateiname</th>
+              <th>Aufgabe im EKG-Monitor</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1</strong></td>
+              <td><code>index.html</code></td>
+              <td>Lädt die Bibliotheken (<code>p5.js</code>, <code>socket.io</code>) und bindet alle 6 Skripte ein.</td>
+            </tr>
+            <tr>
+              <td><strong>2</strong></td>
+              <td><code>transport.js</code></td>
+              <td>Empfängt die WebSocket-Pakete vom Uno Q, entpackt die 14-Bit-Werte und berechnet die Zeitachse.</td>
+            </tr>
+            <tr>
+              <td><strong>3</strong></td>
+              <td><code>adc_channel.js</code></td>
+              <td>Fordert bei Start Kanal <code>A0</code> an (<code>setupADC</code>) und leitet neue Daten an die Filterkette weiter.</td>
+            </tr>
+            <tr>
+              <td><strong>4</strong></td>
+              <td><code>filters.js</code></td>
+              <td><strong>Herzstück der Signalverarbeitung:</strong> Hochpass, 50-Hz-Notch, Tiefpass &amp; Puls-Erkennung (BPM).</td>
+            </tr>
+            <tr>
+              <td><strong>5</strong></td>
+              <td><code>ring_buffer.js</code></td>
+              <td>Speichert immer genau die letzten <strong>800 Messpunkte</strong> (= 4 Sekunden EKG) im Kreisverfahren.</td>
+            </tr>
+            <tr>
+              <td><strong>6</strong></td>
+              <td><code>plotting.js</code> &amp;<br><code>adc0_scope_demo.js</code></td>
+              <td>Zeichnet das rote EKG-Millimeterpapier, die Live-Kurve, die BPM-Anzeige und die Steuer-Buttons.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- FOLIE 9: MODUL 3 - KANALKONFIGURATION & RINGPUFFER -->
+      <section>
+        <span class="badge badge-mod3">Lehrschritt 3 &bull; Kanal &amp; Speicher</span>
+        <h2>Kanal anfordern (<code>adc_channel.js</code>) &amp; Ringpuffer (<code>ring_buffer.js</code>)</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>1. Kanal A0 aktivieren</h4>
+            <p>In <code>setup()</code> sagen wir dem Arduino Uno Q mit einer einzigen Zeile, dass wir Pin <code>A0</code> (Kanal 0) mit einem Speicher für 800 Punkte nutzen wollen:</p>
+            <pre><code class="language-javascript">adc = await setupADC({
+  channels: [0],     // Pin A0
+  bufferSize: 800    // 4 Sek. bei 200 Hz
+});</code></pre>
+          </div>
+          <div class="card">
+            <h4>2. Warum ein Ringpuffer?</h4>
+            <p>Unser Monitor zeigt immer ein <strong>4-Sekunden-Fenster</strong> (800 Punkte). Ist der Puffer voll, überschreibt Punkt 801 automatisch den ältesten Punkt an Platz 1:</p>
+            <pre><code class="language-javascript">push(value) {
+  this.data[this.writeIndex] = value;
+  this.writeIndex =
+    (this.writeIndex + 1) % this.size;
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Vorteil des Ringpuffers:</strong> Der Speicherverbrauch bleibt immer exakt gleich, und der Browser muss beim Zeichnen mit 60 Bildern pro Sekunde keine alten Daten aufwendig im Arbeitsspeicher verschieben.
+        </div>
+      </section>
+
+      <!-- FOLIE 10: MODUL 3 - WARUM FILTER? -->
+      <section>
+        <span class="badge badge-mod3">Lehrschritt 3 &bull; Digitale Filterung (filters.js)</span>
+        <h2>Warum brauchen wir 4 digitale Filter hintereinander?</h2>
+        <p>Würden wir die Rohdaten von Pin <code>A0</code> direkt zeichnen, würden Störungen das eigentliche Herzsignal oft komplett verdecken. Deshalb schicken wir jeden Messwert durch eine <strong>Filterkette (<code>FilterChain</code>)</strong>:</p>
+
+        <div class="flow-diagram">
+          <div class="flow-step" style="border-color:#2563eb;">
+            <strong>1. Hochpass (2 Hz)</strong>
+            Entfernt langsame Schwankungen (z. B. durch Ein- und Ausatmen)
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step" style="border-color:#d97706;">
+            <strong>2. Notch-Filter (50 Hz)</strong>
+            Schneidet exakt das 50-Hz-Brummen von Stromkabeln &amp; Lampen heraus
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step" style="border-color:#7c3aed;">
+            <strong>3. Tiefpass (40 Hz)</strong>
+            Glättet schnelles Zittern (Muskelspannung &amp; Elektronik-Rauschen)
+          </div>
+          <div class="flow-arrow">&rarr;</div>
+          <div class="flow-step" style="border-color:#16a34a;">
+            <strong>4. Adaptiver Filter</strong>
+            Erkennt die große R-Zacke, zählt den Puls (BPM) &amp; glättet die Linie
+          </div>
+        </div>
+
+        <pre><code class="language-javascript">// Aus adc0_scope_demo.js: So übersichtlich wird die Filterkette zusammengesteckt
+filterChain = new FilterChain()
+  .add(makeHighpass(2, ADC_RATE_HZ))   // Stufe 1: Hochpass bei 2 Hz
+  .add(makeNotch(50, ADC_RATE_HZ))     // Stufe 2: Kerbfilter exakt bei 50 Hz
+  .add(makeLowpass(40, ADC_RATE_HZ))   // Stufe 3: Tiefpass bei 40 Hz
+  .add(adaptiveStage);                 // Stufe 4: Adaptiver R-Zacken- &amp; BPM-Filter</code></pre>
+      </section>
+
+      <!-- FOLIE 11: MODUL 3 - ADAPTIVER FILTER & BPM -->
+      <section>
+        <span class="badge badge-mod3">Lehrschritt 3 &bull; Pulsberechnung in filters.js</span>
+        <h2>Wie erkennt das Programm den Herzschlag (BPM)?</h2>
+        <p>Die markante hohe Spitze im EKG heißt <strong>R-Zacke</strong>. Der adaptive Filter (<code>makeAdaptive</code> in <code>filters.js</code>) nutzt einen cleveren Trick:</p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>1. Automatische Schwellen-Erkennung</h4>
+            <ul>
+              <li>Der Filter beobachtet immer die letzten <strong>2 Sekunden</strong> des Signals.</li>
+              <li>Er legt eine unsichtbare Messlatte (<code>threshold</code>) genau auf halbe Höhe zwischen Mittelwert und höchster Spitze.</li>
+              <li>Springt das Signal über diese Latte (und liegt der letzte Schlag mindestens <strong>250 ms</strong> zurück), wird ein Herzschlag gezählt!</li>
+            </ul>
+          </div>
+          <div class="card card-accent">
+            <h4>2. Schutz der scharfen R-Zacke</h4>
+            <ul>
+              <li>Normalerweise glättet der Filter die Grundlinie über ein 0,2-Sekunden-Fenster.</li>
+              <li><strong>Problem:</strong> Das würde auch die steile R-Zacke klein und stumpf machen!</li>
+              <li><strong>Lösung:</strong> Sobald eine R-Zacke erkannt wird, schaltet sich die Glättung für <strong>0,05 Sekunden kurz ab</strong> – die R-Zacke bleibt gestochen scharf!</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Vom Zeitabstand zum Puls (Schläge pro Minute / BPM):</strong>
+          Wenn zwischen zwei R-Zacken z. B. $800\,\text{ms}$ ($0{,}8\,\text{s}$) liegen, rechnet das Programm:
+          $\text{BPM} = \frac{60.000\,\text{ms}}{800\,\text{ms}} = 75\,\text{Schläge pro Minute}$.
+        </div>
+      </section>
+
+      <!-- FOLIE 12: MODUL 3 - PLOTTING & HAUPTPROGRAMM -->
+      <section>
+        <span class="badge badge-mod3">Lehrschritt 3 &bull; Darstellung im Browser</span>
+        <h2>Zeichnen auf dem EKG-Millimeterpapier</h2>
+        <p>In <code>plotting.js</code> und <code>adc0_scope_demo.js</code> entsteht schließlich das sichtbare Monitorbild (60-mal pro Sekunde in der Funktion <code>draw()</code>):</p>
+
+        <div class="grid-3">
+          <div class="card">
+            <h4>1. EKG-Papier (<code>createEcgGrid</code>)</h4>
+            <p>Das typische rosa Millimeterpapier wird beim Start einmalig als Hintergrundbild gezeichnet und in <code>draw()</code> blitzschnell eingeblendet.</p>
+          </div>
+          <div class="card">
+            <h4>2. Auto-Scale Kurve (<code>plotGraph</code>)</h4>
+            <p><code>plotting.js</code> sucht automatisch den kleinsten (<code>vMin</code>) und größten (<code>vMax</code>) Wert im Puffer und skaliert die Kurve immer passend auf die volle Fensterhöhe.</p>
+          </div>
+          <div class="card card-teal">
+            <h4>3. HUD &amp; Bedienfeld</h4>
+            <p>Oben links stehen <strong>BPM</strong> und <strong>LIVE/PAUSIERT</strong>. Unten können Filter live ein-/ausgeschaltet, das Bild pausiert oder als <strong>CSV / PNG</strong> gespeichert werden.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-javascript">// Aus adc0_scope_demo.js: Die Hauptschleife draw() läuft 60-mal pro Sekunde
+function draw() {
+  image(gridGfx, 0, 0);                     // 1. EKG-Millimeterpapier auflegen
+  const range = plotGraph(adc[0].buffer);   // 2. EKG-Kurve aus dem Ringpuffer zeichnen
+  // 3. Danach: Status-Box (BPM, LIVE/PAUSIERT, min/max) oben links einblenden
+}</code></pre>
+      </section>
+
+      <!-- FOLIE 13: LIVE-EXPERIMENTE -->
+      <section>
+        <span class="badge badge-mod3">Praxis &bull; Live-Demonstration</span>
+        <h2>Live-Experimente am EKG-Monitor</h2>
+        <p>Mit den neuen <strong>Filter-Buttons am unteren Bildschirmrand</strong> unseres EKG-Monitors können wir die Wirkung jedes Filters jetzt live ohne Programmieraufwand erforschen:</p>
+
+        <div class="grid-2">
+          <div class="card card-accent">
+            <h4>Experiment A: „HP 2Hz“ ausschalten</h4>
+            <p><strong>Was passiert?</strong> Beim tiefen Ein-/Ausatmen oder bei leichten Armbewegungen wandert die gesamte EKG-Linie stark nach oben und unten (<em>Baseline Drift</em>).</p>
+          </div>
+          <div class="card card-accent">
+            <h4>Experiment B: „Notch 50Hz“ ausschalten</h4>
+            <p><strong>Was passiert?</strong> Sobald man in die Nähe eines Stromkabels oder Netzteils kommt, wird die dünne EKG-Linie zu einem dicken, verrauschten 50-Hz-Band.</p>
+          </div>
+          <div class="card">
+            <h4>Experiment C: „LP 40Hz“ ausschalten</h4>
+            <p><strong>Was passiert?</strong> Spannt man die Armmuskeln leicht an, sieht man hochfrequentes Zittern (Muskelaktionspotenziale / EMG) auf der Kurve.</p>
+          </div>
+          <div class="card card-teal">
+            <h4>Experiment D: Pause &amp; CSV-Export</h4>
+            <p>Mit <strong>&#9208; Pause</strong> frieren wir einen spannenden Herzschlag ein, speichern ein Beweisbild (<strong>&#128247; Screenshot</strong>) oder laden die Messwerte als <strong>&#128190; CSV</strong> herunter.</p>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: "c/t",
+      width: 1280,
+      height: 760,
+      margin: 0.06,
+      transition: "slide",
+      plugins: [RevealHighlight, RevealMath.KaTeX]
+    });
+  </script>
+</body>
+</html>
